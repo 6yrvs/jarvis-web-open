@@ -1,16 +1,66 @@
-# JARVIS Web
+<h1 align="center"><img src="ui/logo.svg" width="36" height="36" alt=""> JARVIS Web</h1>
 
-**[Open JARVIS ↗](https://jarvis-orbit.pages.dev/)**
+<p align="center">A browser assistant for voice conversations, web research and everyday tasks.</p>
 
-Choose **Continue as guest** to try JARVIS in your browser without an account or a download. If you already have an account, choose **Sign in**.
+<p align="center">
+  <strong><a href="https://jarvis-orbit.pages.dev/">Open JARVIS ↗</a></strong>
+  &nbsp; · &nbsp; <a href="#quick-tour">Quick tour</a>
+  &nbsp; · &nbsp; <a href="#run-locally">Run locally</a>
+  &nbsp; · &nbsp; <a href="docs/hosting.md">Self-host</a>
+</p>
 
-A personal assistant you can run in your browser and host on your own Cloudflare Pages project. Start in guest mode with a calculator, tasks, focus timers and Office file creation. Add AI chat and voice when you want them.
+[![JARVIS dashboard with the voice control, search, file creation, code and task shortcuts above the message box](docs/screenshots/dashboard.jpg)](https://jarvis-orbit.pages.dev/)
 
-[Run locally](#run-locally) · [Connect AI and voice](#connect-ai-and-voice) · [Host a copy](#host-a-copy) · [Licence](#licence)
+<p align="center">Choose <strong>Continue as guest</strong> to try it without an account or a download.<br>Guest activity clears when you leave or reload.</p>
+
+## Quick tour
+
+### Ask about your day
+
+Type `My day` to see what’s left on your list. In this example, two tasks are done. Replying `Done 3` marks the star charts as printed.
+
+![JARVIS answering My day with the two remaining tasks for a stargazing trip and a shortcut to complete the next one](docs/screenshots/my-day.jpg)
+
+### Plan a trip and make the slides
+
+| Track tasks | Create a presentation |
+| :--- | :--- |
+| [![My tasks with two of four preparations complete, plus a focus timer](docs/screenshots/tasks.jpg)](docs/screenshots/tasks.jpg) | [![Create file with PowerPoint selected and an outline for A guide to the night sky](docs/screenshots/presentation.jpg)](docs/screenshots/presentation.jpg) |
+| Type `Add task Print star charts` or open **My tasks**. Tick off items as you go or start a focus timer. | Open **Create file**, choose **PowerPoint** and select **Use my text**. A blank line starts a new slide. |
+
+The calculator, task list, timers and file tools work without API keys. You can also create Word documents and Excel spreadsheets from your own text.
+
+### More to try
+
+| Try this | What JARVIS does |
+| --- | --- |
+| `15% off £80`, then `Divide that by 4` | Carries £68 into the next calculation and returns £17. |
+| `25 miles to km` | Converts the distance locally. |
+| **Ctrl + K** | Opens quick actions to find a tool or a recent chat. |
+| `Research light pollution` | Finds sources to explore. With AI connected, JARVIS can summarise the results. |
+| `Quiz me on the solar system` | Starts a practice session when AI is available. |
+
+## Connect AI and voice
+
+Open **Settings → Voice & AI** to see which services the site offers. If you host your own copy, you can connect either provider independently.
+
+- **Groq** handles chat, microphone transcription and AI drafts. Choose **Automatic**, **Quick**, **Careful** or **Study** under **Settings → Answer style**.
+- **Fish Audio** reads replies aloud. Enter a 32-character voice ID you have permission to use, then turn on **Voice replies**.
+
+<details>
+<summary><strong>Privacy and provider usage</strong></summary>
+
+Personal keys pass through the server you use. Only enter them on a server you trust. Providers may charge for usage.
+
+Groq may receive recent messages, your display name, reference text and recorded audio. Fish Audio receives reply text for speech. Searches use Wikipedia and Bing News. AI research summaries send the topic and excerpts to Groq.
+
+Signed-in preferences and saved chats stay in that browser. The hosted database stores account and session records, rate limits and shared usage counters.
+
+</details>
 
 ## Run locally
 
-Use [Node.js 24](https://nodejs.org/) with npm. There are no third-party npm packages to install.
+Use [Node.js 24](https://nodejs.org/) with npm. The app has no third-party npm dependencies.
 
 ```sh
 git clone https://github.com/6yrvs/jarvis-web-open.git
@@ -18,68 +68,23 @@ cd jarvis-web-open
 npm run dev
 ```
 
-Open [localhost:4173](http://localhost:4173) and choose **Continue as guest**. Press Ctrl+C in your terminal to stop the server. You can also download the repository as a ZIP, extract it, and run `npm run dev` in the extracted folder.
-
-Try these without any provider keys.
-
-| Type or click | What happens |
-| --- | --- |
-| `15% off £80` then `Divide that by 4` | The calculator returns £68 and then £17. |
-| `Add task Revise cash flow` then `My day` | Your new task appears in the daily overview. |
-| `25 miles to km` | JARVIS converts the distance locally. |
-| **Ctrl+K** | Find a tool or jump to a recent conversation. |
-| **Create file → Use my text** | Make a Word document, PowerPoint presentation or Excel workbook locally. |
-
-The development server listens on the loopback interface and uses an in-memory database. Test accounts disappear when the process stops. Guest data clears when you exit or reload. Use a fresh browser profile for local tests. To test owner sign-in, set the `TEST_OWNER_PASSWORD` environment variable before starting the server. Use a unique test password of at least 14 characters.
-
-## Connect AI and voice
-
-Open **Settings → Voice & AI** on a deployment you trust. Groq handles chat, AI file drafts and microphone transcription. Fish Audio provides spoken replies. Use a voice you have permission to use and enter its 32-character model ID. Each service is optional and may charge for usage.
-
-- Select **Automatic**, **Quick**, **Careful** or **Study** in Settings.
-- Try `Quiz me on compound interest` or `Double-check that`.
-- Use `Research battery recycling` to request a linked summary. Check the sources before relying on it.
-- After an answer, try `Turn that into a PowerPoint` and review the brief before creating the file.
-
-### Where your data goes
-
-Personal provider keys pass through the server you use. Only enter them on a server you trust. Chat requests may include recent messages, your chosen display name and any reference text you attach. Voice input sends audio to Groq. Enabling spoken responses sends reply text to Fish Audio. Searches use Wikipedia and Bing News. AI research summaries send the topic and excerpts to Groq.
-
-Signed-in profile data such as preferences and saved chats stays in that browser. The hosted database stores account and session records, rate limits and shared usage counters. A different deployment starts with its own database and configuration. Never commit private credentials, databases or account exports.
+Open [localhost:4173](http://localhost:4173) and choose **Continue as guest**. The preview runs on your computer and keeps test accounts in memory. Press **Ctrl + C** to stop it.
 
 ## Host a copy
 
-Run `npm test` to build the app and run the automated tests. They use local fixtures and simulated provider responses. Run `npm run build` to generate just the deployment files. The build replaces the generated `public/` directory.
-
-1. Create a new Cloudflare Pages project. For a Git-based build, use Node.js 24, build command `npm run build`, and output directory `public`. For [Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/), upload only the contents of `public/`, including `_worker.js` and `_routes.json`.
-2. Start with guest access. For member registration, create a new [D1 database binding](https://developers.cloudflare.com/pages/functions/bindings/#d1-databases) named `JARVIS_ACCOUNTS`. The Worker creates its tables on first use.
-3. Set any optional values below in your own project. Keep secrets server-side and separate preview from production. Redeploy after changes.
-4. Try guest access, a local calculation and your chosen sign-in options. Check your provider limits before enabling shared services.
-
-| Setting | Purpose |
-| --- | --- |
-| `JARVIS_PASSWORD` | Optional owner sign-in secret of 14–256 characters. Use a unique, random password. |
-| `JARVIS_PUBLIC_ORIGIN` | Required for shared services. Use the exact HTTPS origin, such as `https://assistant.example`, with no path or trailing slash. |
-| `JARVIS_GROQ_KEY` | Optional server secret for shared chat and dictation. |
-| `JARVIS_FISH_KEY` and `JARVIS_VOICE_ID` | Optional shared speech secret and matching voice ID. |
-| `JARVIS_CHAT_LIMIT`, `JARVIS_MIC_LIMIT`, `JARVIS_SPEECH_LIMIT` | Daily site limits in AI units, microphone requests and speech bytes. Defaults are 120, 60 and 12,000. Set a limit to 0 to disable that service. |
-| `JARVIS_SOURCE_URL` | Public HTTPS build variable linking to the source for your running version. It appears on the welcome screen and in Settings. |
-
-**Shared keys can incur charges from visitors.** Shared access requires D1, an exact origin match and your own provider credentials. The included test workflow has read-only repository permissions and no deployment step.
+Follow the [Cloudflare Pages setup guide](docs/hosting.md) to deploy the site, enable accounts and set limits for shared AI and voice.
 
 ## Development
 
-- `ui/` contains the browser interface, local tools and Office file generation.
-- `worker/` contains request handling, provider integrations, sessions and usage controls.
-- `scripts/embed.mjs` prepares the static files and Worker for Pages.
-- `test/` contains the local preview and Node.js tests.
+Run `npm test` to build and test the app with simulated provider responses. Before proposing a fix, include a regression test and remove private details from examples, screenshots and logs.
 
-Run `npm test` before proposing changes. Include a small regression test for a bug fix. Remove private details from example prompts, screenshots and logs.
+- [Interface and local tools](ui/) · [Server and provider integrations](worker/)
+- [Build script](scripts/embed.mjs) · [Tests](test/) · [Test runs](https://github.com/6yrvs/jarvis-web-open/actions/workflows/test.yml)
 
 ## Licence
 
 Copyright © 2026 6yrvs and JARVIS Web contributors.
 
-JARVIS Web is free software under the [GNU Affero General Public License, version 3 only](LICENSE), without warranty. If you modify it and allow people to interact with your version over a network, offer them the complete corresponding source at no charge. Set `JARVIS_SOURCE_URL` at build time to the publicly accessible source for your version, including the build and installation scripts. Keep that offer current.
+JARVIS Web uses the [GNU Affero General Public License, version 3 only](LICENSE), without warranty. If you modify it and let people use your version over a network, offer them the complete corresponding source at no charge. Keep the [source link](docs/hosting.md#source-link) current.
 
-The bundled [DM Mono](ui/type/dm-mono-OFL.txt) and [Manrope](ui/type/manrope-OFL.txt) fonts retain their respective SIL Open Font License notices. Third-party accounts, model weights, voices and provider usage are separate from this distribution.
+[DM Mono](ui/type/dm-mono-OFL.txt) and [Manrope](ui/type/manrope-OFL.txt) retain their SIL Open Font License notices. Third-party accounts, model weights, voices and provider usage are separate from this distribution.
