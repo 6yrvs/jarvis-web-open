@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#030910">
+<title>JARVIS · Personal AI Assistant</title>
+<link rel="icon" href="/logo.svg">
+<link rel="preload" as="font" type="font/ttf" crossorigin href="/type/manrope.ttf">
+<link rel="stylesheet" href="/screen.css">
+<script type="module" src="/vault.js"></script>
+</head>
+<body class="locked">
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7.6 9 7.6v9.2a1.8 1.8 0 0 1-1.8 1.8H15v-7H9v7H4.8A1.8 1.8 0 0 1 3 19.2z"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M21.5 11.4a9.3 8.5 0 0 1-9.5 8.5 10 10 0 0 1-4.2-.9l-5.3 1.8 1.8-4.9a8 8 0 0 1-1.7-4.5A9.3 8.5 0 0 1 12 3a9.3 8.5 0 0 1 9.5 8.4z"/></symbol>
+<symbol id="i-time" viewBox="0 0 24 24"><path d="M3.4 8A9.4 9.4 0 1 1 3 15M3 3v5.4h5.4M12 7v5l3.2 2"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M4 5h5l2 2.5h9q2 0 2 2V18q0 2-2 2H4q-2 0-2-2V7q0-2 2-2Z"/><path d="M2 11h20"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="8.6" y="2" width="6.8" height="12.5" rx="3.4"/><path d="M5 10.5V11a7 7 0 0 0 14 0v-.5M12 18v4m-3.2 0h6.4"/></symbol>
+<symbol id="i-voice" viewBox="0 0 24 24"><path d="M2 10v4m4-7v10m4-14v18m4-14v10m4-12v14m4-9v4"/></symbol>
+<symbol id="i-sound" viewBox="0 0 24 24"><path d="M2.5 9H7l5-4v14l-5-4H2.5ZM16 8.5q3.4 3.5 0 7m3-10q6 6.5 0 13"/></symbol>
+<symbol id="i-mute" viewBox="0 0 24 24"><path d="M2.5 9H7l5-4v14l-5-4H2.5ZM16.5 9.5l5 5m-5 0 5-5"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><path d="M9.5 3.9 10 2h4l.5 1.9 2.3 1.3 1.9-.5 2.2 3.6-1.4 1.5v4.3l1.4 1.6-2.2 3.6-1.9-.5-2.3 1.3L14 22h-4l-.5-1.9-2.3-1.3-1.9.5-2.2-3.6 1.4-1.6V9.8L3.1 8.3l2.2-3.6 1.9.5z"/><circle cx="12" cy="12" r="3.6"/></symbol>
+<symbol id="i-expand" viewBox="0 0 24 24"><path d="M3 8V3h5M16 3h5v5M3 16v5h5m8 0h5v-5"/></symbol>
+<symbol id="i-shrink" viewBox="0 0 24 24"><path d="M8 3v5H3m13-5v5h5M3 16h5v5m13-5h-5v5"/></symbol>
+<symbol id="i-web" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.4"/><ellipse cx="12" cy="12" rx="4.1" ry="9.4"/><path d="M2.8 12h18.4"/></symbol>
+<symbol id="i-doc" viewBox="0 0 24 24"><path d="M13.5 2.2H6q-1.6 0-1.6 1.6v16.4q0 1.6 1.6 1.6h12q1.6 0 1.6-1.6V8.4Z"/><path d="M13.5 2.2v6.2h6.1M8.6 13h6.8m-6.8 4h5"/></symbol>
+<symbol id="i-code" viewBox="0 0 24 24"><path d="m6.6 7-5 5 5 5m10.8-10 5 5-5 5M14.2 3l-4.4 18"/></symbol>
+<symbol id="i-tasks" viewBox="0 0 24 24"><path d="M10.5 5.8H22m-11.5 6.3H22m-11.5 6.3H22M2 5.6l1.5 1.5 3-3.1M2 12l1.5 1.5 3-3.1M2 18.4l1.5 1.5 3-3.1"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M21.5 2.5 14.2 21l-4-7.2-7.2-4Z"/><path d="m10.2 13.8 11.3-11.3"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><rect x="5.5" y="5.5" width="13" height="13" rx="2" fill="currentColor"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+<symbol id="i-clip" viewBox="0 0 24 24"><path d="m20.3 10.8-8.8 8.8a5.5 5.5 0 1 1-7.8-7.8l9.2-9.1a3.6 3.6 0 0 1 5.1 5.1l-9.1 9.1a1.8 1.8 0 1 1-2.6-2.5l8.2-8.2"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
+</defs></svg>
+<div id="sky" aria-hidden="true"></div>
+<section id="unlock" class="gate" aria-label="JARVIS login">
+ <img src="/reactor.svg" alt="">
+ <h1><img src="/title.svg" alt="JARVIS"></h1>
+ <div id="entry">
+  <div id="welcomeGate" class="gateStack">
+   <h2>Your personal AI assistant</h2>
+   <button type="button" class="primary" id="createAccount">Create account</button>
+   <button type="button" class="secondary" id="chooseMember">Sign in</button>
+   <div class="gateRule"><span>or</span></div>
+   <button type="button" id="asGuest">Continue as guest <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+   <p>Guest activity clears when you leave or reload.</p>
+   <button type="button" id="chooseOwner"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/></svg>Owner sign-in</button>
+  </div>
+  <div id="gateNav" hidden>
+   <button type="button" id="gateBack" aria-label="Back to login options"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m6-6-6 6 6 6"/></svg></button>
+   <h2 id="gateTitle">Sign in</h2>
+  </div>
+  <form id="memberFields" class="gateStack" method="post" autocomplete="on" aria-labelledby="gateTitle" hidden>
+   <label>Username<input id="memberName" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" autocorrect="off" required minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" title="Use 3–24 letters, numbers or underscores" placeholder="Your username"></label>
+   <label>Password<input id="memberPass" name="password" type="password" autocomplete="current-password" required maxlength="256" placeholder="Your password"></label>
+   <label id="repeatField" hidden>Confirm password<input id="repeatPass" name="confirmation" type="password" autocomplete="new-password" disabled required maxlength="256" placeholder="Repeat your password"></label>
+   <p id="accountHint">Your saved data stays in this browser.</p>
+   <button type="submit" class="primary" id="memberSubmit">Sign in</button>
+   <div class="gateSwitch"><span id="switchNote">New to JARVIS?</span> <button type="button" id="switchMode">Create account</button></div>
+  </form>
+  <form id="ownerFields" class="gateStack" method="post" autocomplete="on" aria-labelledby="gateTitle" hidden>
+   <input type="text" name="username" autocomplete="username" value="owner" hidden readonly>
+   <label>JARVIS password<input id="pass" type="password" name="password" autocomplete="current-password" required maxlength="256" placeholder="Enter your owner password"></label>
+   <button class="primary" id="enter" type="submit">Unlock JARVIS</button>
+  </form>
+  <div role="alert" id="problem"></div>
+ </div>
+ <a class="sourceLink" href="__SOURCE_URL__" target="_blank" rel="noopener noreferrer">Source code · AGPLv3</a>
+ <noscript>Enable JavaScript to use JARVIS.</noscript>
+</section>
+<aside aria-label="JARVIS">
+  <button id="brand" aria-label="Home" title="JARVIS home"><img src="/logo.svg" alt=""></button>
+  <nav aria-label="Main">
+    <button id="home" aria-label="Home" aria-current="page" title="Home"><svg><use href="#i-home"/></svg></button>
+    <button id="chats" aria-label="Conversation" title="Conversation"><svg><use href="#i-chat"/></svg></button>
+    <button data-panel="history" aria-label="Chat history" title="Chat history"><svg><use href="#i-time"/></svg></button>
+    <button data-panel="library" aria-label="Tools" title="Tools"><svg><use href="#i-grid"/></svg></button>
+    <button id="talk" aria-label="Voice conversation" title="Voice conversation"><svg><use href="#i-mic"/></svg></button>
+  </nav>
+  <div class="foot">
+    <button id="settings" data-panel="preferences" aria-label="Settings" title="Settings"><svg><use href="#i-gear"/></svg></button>
+    <button id="profile" data-panel="preferences" aria-label="Profile" title="Profile">J</button>
+  </div>
+</aside>
+<main>
+  <header class="top">
+    <div id="network"><i></i><span>System online</span></div>
+    <button id="exitGuest" hidden title="End this guest session">Exit guest</button>
+    <button id="timer" hidden title="Manage timer"></button>
+    <div class="right">
+      <button id="quick" data-panel="actions" title="Quick actions (Ctrl + K)" aria-label="Quick actions" aria-keyshortcuts="Control+k Meta+k"><svg><use href="#i-grid"/></svg><span>Quick actions</span><kbd>Ctrl K</kbd></button>
+      <time id="clock"></time><span class="split"></span>
+      <button id="sound" title="Voice replies" aria-label="Voice replies"><svg><use href="#i-sound"/></svg></button>
+      <button id="expand" title="Full screen" aria-label="Full screen"><svg><use href="#i-expand"/></svg></button>
+    </div>
+  </header>
+  <div id="workspace">
+    <div id="hero">
+      <div class="identity">
+        <h1><img src="/title.svg" alt="JARVIS"></h1>
+        <p>Your personal AI assistant</p>
+      </div>
+      <div class="visual">
+        <canvas id="wave" aria-hidden="true"></canvas>
+        <button id="core" aria-label="Start voice conversation" title="Start voice conversation"><img src="/reactor.svg" alt=""></button>
+      </div>
+      <button id="state"><svg><use href="#i-voice"/></svg><span id="phase" aria-live="polite">Tap to speak</span></button>
+    </div>
+    <section id="thread" hidden aria-label="Conversation">
+      <header><div><img src="/logo.svg" alt=""><h2>JARVIS</h2></div><div class="threadTools"><button id="exportChat" class="soft" disabled>Save text</button><button id="new" class="soft"><svg><use href="#i-plus"/></svg>New chat</button></div></header>
+      <div id="feed" role="log" aria-live="polite"></div>
+      <button id="voiceState" hidden></button>
+    </section>
+    <div id="dock">
+      <nav class="actions" aria-label="Quick actions">
+        <button data-panel="search"><svg><use href="#i-web"/></svg>Search web</button>
+        <button data-panel="files"><svg><use href="#i-doc"/></svg>Create file</button>
+        <button data-panel="coding"><svg><use href="#i-code"/></svg>Write code</button>
+        <button data-panel="tasks"><svg><use href="#i-tasks"/></svg>My tasks</button>
+      </nav>
+      <div id="holding" hidden><span></span><button id="remove" aria-label="Remove attachment"><svg><use href="#i-x"/></svg></button></div>
+      <form id="bar">
+        <button type="button" id="mic" title="Dictate a message" aria-label="Dictate a message"><svg><use href="#i-mic"/></svg></button>
+        <div class="split"></div>
+        <textarea id="query" rows="1" maxlength="4000" aria-label="Message JARVIS" placeholder="Ask me anything…" autocomplete="off"></textarea>
+        <input type="file" id="attachment" hidden accept=".txt,.md,.csv,.json,.js,.css,.html,.py">
+        <button type="button" id="attach" aria-label="Attach a text file" title="Attach a text file"><svg><use href="#i-clip"/></svg></button>
+        <button type="submit" id="send" aria-label="Send message" title="Send message"><svg><use href="#i-send"/></svg></button>
+      </form>
+    </div>
+  </div>
+</main>
+<dialog id="panel" aria-labelledby="panelTitle">
+<header><h2 id="panelTitle"></h2><button id="close" aria-label="Close"><svg><use href="#i-x"/></svg></button></header>
+<div id="inside">
+<section id="preferences" data-title="Settings" hidden>
+ <div class="row" id="accountRow" hidden>Signed in as <strong id="memberLabel"></strong></div>
+ <label class="row">Display name<input id="alias" maxlength="18" placeholder="Your name"></label>
+ <button class="row" data-panel="voices">Voice &amp; AI <span id="provider">Set up</span></button>
+ <label class="row">Answer style<select id="answerMode" aria-label="Answer style"><option value="auto">Automatic</option><option value="quick">Quick</option><option value="careful">Careful</option><option value="study">Study</option></select></label>
+ <p class="note" id="modeTip"></p>
+ <label class="row">Voice replies<input type="checkbox" role="switch" id="speech"></label>
+ <label class="row">Voice volume<input id="volume" type="range" min="0" max="100"></label>
+ <label class="row">Core motion<input type="checkbox" role="switch" id="motion"></label>
+ <label class="row">24-hour clock<input type="checkbox" role="switch" id="hour"></label>
+ <label class="row" id="rememberRow">Save chats on this device<input type="checkbox" role="switch" id="saveHistory"></label>
+ <a class="sourceLink" href="__SOURCE_URL__" target="_blank" rel="noopener noreferrer">Source code · AGPLv3</a>
+ <p class="note" id="profileHint">When enabled, your last 20 chats are kept in this browser. Clear them in Chat history.</p>
+ <div class="buttons"><button id="signout" type="button">Lock JARVIS</button><button class="primary" data-close>Done</button></div>
+</section>
+<section id="voices" data-title="Voice &amp; AI" hidden>
+ <p class="note" id="voiceIntro">Groq handles chat and dictation. Fish Audio reads replies aloud. Tap the core for a hands-free conversation.</p>
+ <div id="sharedPanel" hidden>
+  <div class="sharedLine"><span>AI &amp; dictation</span><strong id="chatSource"></strong></div>
+  <div class="sharedLine"><span>Voice replies</span><strong id="speechSource"></strong></div>
+  <p class="note" id="sharedNote">Shared access has daily limits.</p>
+ </div>
+ <details id="siteUsage" hidden>
+  <summary>Site usage today</summary>
+  <div id="usageRows" aria-live="polite"></div>
+  <p class="note">Resets at midnight UTC. Each shared chat uses one unit and each file draft uses four. Speech counts at least 40 bytes per phrase. Attempts count even when providers fail.</p>
+ </details>
+ <div class="buttons" id="voiceTests"><button type="button" class="soft" id="testGroq">Test Groq</button><button type="button" class="soft" id="preview">Preview voice</button></div>
+ <div class="result" role="status" id="setupNote"></div>
+ <details id="personalSetup">
+ <summary id="personalTitle">Personal connections</summary>
+ <form id="setup" autocomplete="off">
+ <label>Groq API key <input id="groq" type="password" autocomplete="off" placeholder="Paste your Groq key"></label>
+ <label>Chat model <select id="model"><option value="openai/gpt-oss-120b">Groq · GPT-OSS 120B</option><option value="openai/gpt-oss-20b">Groq · GPT-OSS 20B</option></select></label>
+ <label>Fish Audio API key <input id="fish" type="password" autocomplete="off" placeholder="Optional"></label>
+ <details id="voiceDetails"><summary>Personal voice model and engine</summary>
+ <label>Fish voice ID <input id="voiceId" maxlength="32" placeholder="Your 32-character Fish voice ID"></label>
+ <label>Speech engine <select id="engine"><option>s3-pro-free</option><option>s2.1-pro-free</option><option>s3-pro</option><option>s2.1-pro</option><option>s2-pro</option><option>s1</option><option>drama-3</option></select></label></details>
+ <div class="links"><a href="https://console.groq.com/keys" target="_blank" rel="noreferrer">Get a Groq key</a><a href="https://fish.audio/app/developers/api-keys/" target="_blank" rel="noreferrer">Get a Fish key</a></div>
+ <p class="note" id="keyHint">Personal keys are encrypted in this browser and take priority for that provider. Saving, testing or previewing stores the keys you enter.</p>
+ <div class="buttons"><button type="button" id="disconnect">Disconnect</button><button class="primary" id="connect">Save connection</button></div>
+ </form>
+ </details>
+ <p class="note">Cloudflare sends your requests to the relevant provider. Groq receives microphone clips and chat or document prompts. Fish Audio receives text for speech. Provider charges may apply.</p>
+</section>
+<section id="actions" data-title="Quick actions" hidden>
+ <input type="search" id="actionQuery" autocomplete="off" aria-label="Find a tool or saved chat" placeholder="Find a tool or conversation…" maxlength="100">
+ <div id="overview" class="overview">
+   <div><strong id="dayTitle">My day</strong><span id="dayCount"></span></div>
+   <progress id="dayProgress" aria-label="Tasks completed" max="1" value="0"></progress>
+   <p id="dayNext"></p>
+   <div><button id="dayOpen" class="soft" data-panel="tasks">My tasks</button><button id="dayFocus" class="soft">Focus for 25 min</button></div>
+ </div>
+ <div id="actionResults" aria-label="Matches"></div>
+ <p class="note keyHelp">↑ ↓ to choose &nbsp; · &nbsp; Enter to open &nbsp; · &nbsp; Esc to close</p>
+</section>
+<section id="history" data-title="Chat history" hidden>
+ <p class="note" id="historyNote"></p><input type="search" id="find" placeholder="Find a conversation" aria-label="Search history">
+ <div id="drafts" class="list" hidden></div>
+ <div id="previous" class="list"></div>
+ <div class="buttons"><button id="erase">Clear history</button><button class="primary" id="fresh">New chat</button></div>
+</section>
+<section id="library" data-title="Tools" hidden>
+ <nav class="toolmenu">
+ <button data-panel="search"><svg><use href="#i-web"/></svg>Search web</button>
+ <button data-panel="files"><svg><use href="#i-doc"/></svg>Create file</button>
+ <button data-panel="coding"><svg><use href="#i-code"/></svg>Write code</button>
+ <button data-panel="tasks"><svg><use href="#i-tasks"/></svg>My tasks</button>
+ <button data-panel="focus"><svg><use href="#i-time"/></svg>Focus timer</button>
+ <button data-panel="voices"><svg><use href="#i-mic"/></svg>Voice &amp; AI</button>
+ </nav>
+ <p class="note">Try “What time is it?”, “Calculate 20 × 4”, “Add task revise cash flow” or “Set a timer for 5 minutes”.</p>
+</section>
+<section id="tasks" data-title="My tasks" hidden>
+ <form id="todo" class="inline"><input type="text" id="task" placeholder="What needs doing?" aria-label="New task" maxlength="180" required><button class="primary">Add</button></form>
+ <div class="taskProgress"><span id="taskProgress"></span><button class="soft" id="undoTask" hidden>Undo last change</button></div>
+ <div id="taskList" class="list"></div>
+ <div class="buttons"><button id="clearDone">Clear completed</button><button class="soft" data-panel="focus">Focus timer</button></div>
+ <p class="note"><span id="taskNote">Tasks are saved in this browser.</span></p>
+</section>
+<section id="focus" data-title="Focus timer" hidden>
+ <div id="counter">25:00</div>
+ <div class="focusPresets"><button class="soft" data-min="5">5 min break</button><button class="soft" data-min="25">25 min focus</button><button class="soft" data-min="50">50 min focus</button></div>
+ <form id="duration" class="inline"><label>Minutes<input id="minutes" type="number" value="25" min="1" max="180" required></label><button class="primary" id="startTime">Start timer</button></form>
+ <div class="buttons"><button id="endTime">Reset</button><button class="soft" id="pauseTime">Pause</button></div>
+ <p class="note">Keep this tab open to hear the timer.</p>
+</section>
+<section id="search" data-title="Search web" hidden>
+ <form id="lookup" class="inline"><input type="search" id="term" placeholder="Search a topic or news…" maxlength="320" aria-label="Search query" required><button class="primary">Search</button></form>
+ <p class="note">Queries go to Wikipedia and Bing News. Choose a link or ask JARVIS to compare the sources. Type “Research” followed by a topic in chat to get a linked answer. The topic goes to both search services. Groq receives the question and extracts.</p>
+ <div id="results" aria-live="polite"></div>
+</section>
+<section id="coding" data-title="Write code" hidden>
+ <form id="program">
+ <label>Language<select id="language"><option>Auto-detect</option><option>Python</option><option>HTML, CSS and JavaScript</option><option>JavaScript</option><option>TypeScript</option><option>C#</option><option>C++</option><option>Lua</option><option>SQL</option></select></label>
+ <label>What should the code do?<textarea required id="spec" rows="6" maxlength="3200" placeholder="Describe what you want to build or paste code to debug."></textarea></label>
+ <div class="buttons"><button type="button" data-close>Cancel</button><button class="primary">Ask JARVIS</button></div>
+ </form>
+</section>
+<section id="files" data-title="Create file" hidden>
+ <form id="export">
+ <label>File type<select id="format"><option value="docx">Word document (.docx)</option><option value="pptx">PowerPoint presentation (.pptx)</option><option value="xlsx">Excel spreadsheet (.xlsx)</option></select></label>
+ <label>Source<select id="source"><option value="own">Use my text</option><option value="ai">Draft with JARVIS</option></select></label>
+ <label id="titleRow">Title<input id="fileName" maxlength="100" placeholder="Untitled"></label>
+ <label><span id="briefLabel">Content</span><textarea id="brief" required rows="6" maxlength="6000"></textarea></label>
+ <p class="note" id="fileHelp"></p>
+ <div id="fileStatus" class="result" role="status"></div>
+ <div class="buttons"><button type="button" data-close>Cancel</button><button class="primary" id="make">Create file</button></div>
+ <div id="download"></div>
+ </form>
+</section>
+</div></dialog>
+<div id="toast" hidden role="status"></div>
+</body></html>

@@ -1,0 +1,19 @@
+{
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/embed.mjs",
+    "dev": "node scripts/embed.mjs && node test/preview.mjs",
+    "test": "node scripts/embed.mjs && node --test test/auth-form.mjs test/dashboard.mjs test/members.mjs test/release.mjs test/shared.mjs test/distribution.mjs"
+  },
+  "name": "jarvis-web-open",
+  "license": "AGPL-3.0-only",
+  "description": "A self-hosted web assistant for chat, research, voice and Office files",
+  "engines": {
+    "node": ">=24"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/6yrvs/jarvis-web-open.git"
+  }
+}

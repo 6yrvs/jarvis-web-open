@@ -1,0 +1,179 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+import app from '../public/_worker.js';
+const src=path=>readFileSync('public/'+path,'utf8');
+const origin='https://assistant.example';
+const {html}=await (await app.fetch(new Request(origin+'/api/guest',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:'{}'}),{})).json();
+const event={preventDefault(){}};
+const later=()=>new Promise(r=>setImmediate(r));
+
+async function dashboard(){
+ const listeners={},saved=new Map(),calls=[],downloads=[];
+ class Node {
+  constructor(tag){this.tag=tag;this.value='';this.style={};this.dataset={};this.children=[];this.text='';this.html='';this.events={};this.innerHTML='';this.scrollTop=0;this.hidden=false;
+   this.classList={add(){},remove(){},toggle(){},contains:x=>this.className===x}}
+  get childElementCount(){return this.children.length}
+  get firstElementChild(){return this.children[0]}
+  get lastElementChild(){return this.children.at(-1)}
+  get textContent(){return this.text+this.children.map(t=>t.textContent||t).join('')}
+  set textContent(s){this.text=String(s);this.children=[]}
+  setAttribute(k,v){this[k]=v}
+  removeAttribute(k){delete this[k]}
+  focus(){}
+  closest(){return null}
+  querySelector(){return new Node('match')}
+  addEventListener(k,cb){this.events[k]=cb}
+  append(...nodes){this.children.push(...nodes)}
+  replaceChildren(...nodes){this.text='';this.children=nodes}
+  remove(){}
+  click(){if(this.download)downloads.push(this.download);return this.onclick?.(event)}
+  showModal(){this.open=true}
+  close(){this.open=false;this.events.close?.(event)}
+ }
+ const nodes=new Map(),buttons=[],sections=[];
+ for(const [,tag,attr] of html.matchAll(/<([a-z0-9]+)\b([^>]*)>/gi)){
+   const id=attr.match(/\bid="([^"]+)"/)?.[1];
+   const n=new Node(tag);n.id=id;n.hidden=/\bhidden\b/.test(attr);
+   if(id)nodes.set(id,n);
+   if(tag==='button')buttons.push(n);
+   if(tag==='section')sections.push(n);
+   for(const [,k,v] of attr.matchAll(/data-([\w-]+)="([^"]+)"/g))n.dataset[k]=v;
+ }
+ const $=k=>{assert(nodes.has(k),'Missing '+k);return nodes.get(k)};
+ $('network').append(new Node('span'));$('minutes').value='25';
+ const document={
+   body:new Node('body'),getElementById:$,createElement:t=>new Node(t),
+   querySelectorAll:q=>q==='#inside>section'?sections:q==='[data-panel]'?buttons.filter(b=>b.dataset.panel):q==='[data-min]'?buttons.filter(b=>b.dataset.min):[],
+   querySelector:()=>null,addEventListener:(k,f)=>listeners[k]=f,
+ };
+ const env=vm.createContext({document,console,crypto,AbortController,Blob,URL:class extends URL{static createObjectURL(b){env.result=b;return 'blob:test'}static revokeObjectURL(){}},setTimeout(){},clearTimeout(){},setInterval(){},clearInterval(){},matchMedia:()=>({matches:false}),navigator:{onLine:true},innerWidth:1300,addEventListener:(k,f)=>listeners[k]=f,confirm:()=>true,
+  orbit:{motion(){},show(){},active(){},level(){}},
+  jarvis:{async api(k){calls.push(k);return {groq:true,fish:false}},setVolume(){},turns:()=>[],async stream(data,s,write){calls.push('stream');write('AI response')}},
+  jarvisFormat:(el,t)=>{el.textContent=t},jarvisVault:{guest:true,read:(k,d)=>d,async save(k,v){saved.set(k,structuredClone(v))}}});
+ env.window=env;
+ for(const name of ['day.js','console.js'])vm.runInContext(src(name),env,{filename:name});
+ await later();
+ return {$,saved,calls,downloads,env,listeners,buttons,submit:async q=>{$('query').value=q;$('bar').onsubmit(event);await later()},open:id=>buttons.find(b=>b.dataset.panel===id).click()};
+}
+test('Ctrl K, filter, keyboard selection, add, complete, undo, My day and timer presets stay local',async()=>{
+ const {$,listeners,submit,calls,buttons}=await dashboard();
+ listeners.keydown({...event,key:'k',ctrlKey:true});assert($('panel').open);assert.equal($('actions').hidden,false);
+ $('actionQuery').value='my tasks';$('actionQuery').oninput();$('actionQuery').onkeydown({...event,key:'Enter'});
+ assert.equal($('tasks').hidden,false);
+ $('task').value='first task';$('todo').onsubmit(event);
+ assert.match($('taskList').textContent,/1. first task/);
+ $('panel').close();
+ await submit('done 1');assert.equal($('taskProgress').textContent,'1 of 1 completed');
+ $('undoTask').click();assert.equal($('taskProgress').textContent,'0 of 1 completed');
+ await submit('my day');assert.match($('feed').textContent,/first task/);
+ await submit('20% off £50');assert.match($('feed').textContent,/£40\.00/);
+ buttons.find(b=>b.dataset.min==='5').click();assert.equal($('timer').textContent,'05:00');
+ assert.deepEqual(calls,['status']);
+});
+test('Unsent text and attachments follow their conversation, stay off disk and clear on logout',async()=>{
+ const {$,open,submit,saved,listeners}=await dashboard();
+ await submit('Calculate 2*3');
+ $('query').value='bring this back';$('attachment').files=[{name:'notes.txt',size:7,text:async()=> 'secret!'}];
+ await $('attachment').onchange();
+ $('new').click();assert.equal($('query').value,'');assert($('holding').hidden);
+ open('history');assert(!$('drafts').hidden);
+ $('drafts').children[0].children[0].click();assert.equal($('query').value,'bring this back');assert(!$('holding').hidden);
+ assert(!JSON.stringify([...saved]).includes('bring this back'));assert(!JSON.stringify([...saved]).includes('secret!'));
+ listeners['jarvis-lock']();assert.equal($('query').value,'');assert($('holding').hidden);
+});
+test('New unsent chats are recoverable, late file reads cannot cross chats and exports omit drafts',async()=>{
+ const {$,open,submit,downloads,env}=await dashboard();
+ let resolve;const pending=new Promise(r=>{resolve=r});
+ $('query').value='pending draft';$('attachment').files=[{name:'old.txt',size:4,text:()=>pending}];const ready=$('attachment').onchange();
+ $('new').click();resolve('test');await ready;assert($('holding').hidden);
+ await submit('Test a response');$('query').value='not sent';$('exportChat').click();
+ assert.equal(downloads.length,1);assert.equal(await env.result.text(),'YOU\nTest a response\n\nJARVIS\nAI response\n');
+ open('history');$('drafts').children[0].children[0].click();
+ assert.equal($('query').value,'pending draft');
+});
+test('Interrupting an answer parks only the original draft and file. No resend or late reply crosses chats',async()=>{
+ const {$,open,submit,env,calls,saved}=await dashboard();
+ let finish;
+ env.jarvis.stream=async(_,signal,write)=>{
+   calls.push('stream');write('incomplete');await new Promise(resolve=>finish=resolve);write('late output');
+ };
+ $('attachment').files=[{name:'reference.txt',size:4,text:async()=>'text'}];await $('attachment').onchange();
+ await submit('Review this document');
+ $('new').click();finish();await later();
+ assert.equal($('query').value,'');assert($('holding').hidden);assert.doesNotMatch($('feed').textContent,/incomplete|late output/);
+ open('history');$('drafts').children[0].children[0].click();
+ assert.equal($('query').value,'Review this document');assert(!$('holding').hidden);
+ assert.deepEqual(calls,['status','stream']);assert(!JSON.stringify([...saved]).includes('incomplete'));
+});
+test('A connection failure restores an unanswered question without overwriting a newer draft',async()=>{
+ const {$,submit,env}=await dashboard();
+ env.jarvis.stream=async()=>{throw Error('Offline')};
+ await submit('Explain gravity');assert.equal($('query').value,'Explain gravity');
+ env.jarvis.stream=async()=>{$('query').value='Next message';throw Error('Offline')};
+ await submit('Try again');assert.equal($('query').value,'Next message');
+});
+test('The decorative surface stays within 1080p on a 4K display and pauses when hidden',()=>{
+ let painted=0,running=0;
+ const ctx={arc(){painted++},setTransform(){},beginPath(){},fill(){}};
+ const events={},stars={getContext:()=>ctx},core={style:{}},wave={getContext:()=>ctx,clientWidth:0,clientHeight:0};
+ const document={hidden:false,body:{classList:{toggle(){}},dataset:{}},createElement:()=>stars,
+   addEventListener:(n,f)=>events[n]=f,querySelector:s=>({'#wave':wave,'#core':core,'#sky':{append(){}}})[s]};
+ const env=vm.createContext({document,innerWidth:3840,innerHeight:2160,devicePixelRatio:1,matchMedia:()=>({matches:false}),
+   requestAnimationFrame(){running++;return true},cancelAnimationFrame(id){if(id)running--},
+   addEventListener:(n,f)=>events[n]=f,ResizeObserver:class{observe(){}}});
+ env.window=env;vm.runInContext(src('orbit.js'),env);
+ assert.equal(stars.width,1920);assert.equal(stars.height,1080);assert.equal(running,1);
+ const first=painted;assert.equal(first,720);events.resize();assert.equal(painted,first);
+ document.hidden=true;events.visibilitychange();assert.equal(running,0);
+ env.innerWidth=1280;env.innerHeight=720;events.resize();assert.equal(painted,first);
+ document.hidden=false;events.visibilitychange();assert.equal(running,1);
+ assert.equal(stars.width,1280);assert.equal(stars.height,720);assert(painted>first);
+ env.orbit.motion(false);assert.equal(running,0);env.orbit.show(false);assert.equal(running,0);
+});
+test('Research shares just the topic, links only real results and includes the sources in exports and Office briefs',async()=>{
+ const {$,submit,env}=await dashboard();
+ let request;
+ await submit('First conversation');
+ env.jarvis.api=async(k,b)=>{
+  assert.equal(k,'search');assert.equal(b.q,'recycling');
+  return {sources:[
+   {url:'https://news.example/first',title:'First article',excerpt:'Recycling figures.'},
+   {url:'javascript:wrong',title:'Bad link',excerpt:'n/a'},
+   {url:'https://news.example/first#no',title:'Duplicate',excerpt:'n/a'},
+   {url:'https://other.example/more',title:'Second article',excerpt:'More evidence.'}
+  ]};
+ };
+ env.jarvis.turns=(a,b)=>{assert.equal(a.length,0);return [{role:'user',content:b}]};
+ env.jarvis.stream=async(data,s,write)=>{request=data;write('A finding [1].')};
+ await submit('Research recycling');
+ assert(request.research);assert.match(request.messages[0].content,/\[2\] Second article/);
+ assert.doesNotMatch(request.messages[0].content,/Bad link|Duplicate|First conversation/);
+ assert.match($('feed').textContent,/2 sources/);
+ $('exportChat').click();const text=await env.result.text();assert.match(text,/https:\/\/news.example\/first/);assert.doesNotMatch(text,/javascript:wrong/);
+ await submit('Turn that into a PowerPoint');
+ assert.equal($('format').value,'pptx');assert.match($('brief').value,/A finding/);assert.match($('brief').value,/other.example/);
+});
+test('No extra AI charge on missing research sources, cancelled confirmations or late search completion',async()=>{
+ const {$,submit,env,calls}=await dashboard();
+ env.jarvis.api=async()=>({sources:[]});
+ await submit('Research no results');assert.match($('feed').textContent,/No usable sources/);
+ env.confirm=()=>false;await submit('Research cancelled');assert.equal($('query').value,'Research cancelled');
+ env.confirm=()=>true;
+ let finish;
+ env.jarvis.api=()=>new Promise(r=>finish=r);await submit('Research slow');
+ $('new').click();finish({sources:[{url:'https://example.org',title:'Example',excerpt:'Late evidence'}]});await later();
+ assert.deepEqual(calls,['status']);assert.doesNotMatch($('feed').textContent,/Late evidence/);
+});
+test('Maths carry-over is scoped to the active chat. Mode reaches the API and local data stays off the request',async()=>{
+ const {$,submit,env,calls}=await dashboard();
+ await submit('15% off £80');await submit('Divide that by 4');assert.match($('feed').textContent,/£17.00/);assert.deepEqual(calls,['status']);
+ let request,context;
+ env.jarvis.turns=(a,b)=>{context=b;assert.equal(a.length,0);return [{role:'user',content:b}]};
+ env.jarvis.stream=async(d,s,write)=>{request=d;write('An answer')};
+ $('answerMode').value='study';$('answerMode').onchange();
+ await submit('Show your working');assert.equal(request.mode,'study');assert.match(context,/17.00/);
+ $('new').click();await submit('Double that');assert.equal(context,'Double that');
+ await submit('Make a PowerPoint about Rome');assert.equal($('brief').value,'Make a PowerPoint about Rome');
+});

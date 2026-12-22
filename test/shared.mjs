@@ -1,0 +1,159 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {makeDB} from './d1.mjs';
+import app from '../public/_worker.js';
+import {guestSession} from '../public/guest.js';
+import '../public/engine.js';
+const base='https://assistant.example',originHeaders={Origin:base,'Content-Type':'application/json'};
+const enabled={'X-Jarvis-Shared':'1'};
+const setup=()=>({JARVIS_PUBLIC_ORIGIN:base,JARVIS_VOICE_ID:"1234567890abcdef".repeat(2),JARVIS_ACCOUNTS:makeDB(),JARVIS_PASSWORD:crypto.randomUUID(),JARVIS_GROQ_KEY:'gsk_'+crypto.randomUUID(),JARVIS_FISH_KEY:'sk-fish-'+crypto.randomUUID()});
+const post=(env,path,body={},headers={},origin=base)=>app.fetch(new Request(origin+'/api/'+path,{method:'POST',body:body instanceof Blob?body:JSON.stringify(body),headers:{...originHeaders,Origin:origin,...headers}}),env);
+const cookie=r=>r.headers.get('set-cookie').split(';')[0];
+const audio=new Blob([new Uint8Array(512)],{type:'audio/webm'});
+const prompt={messages:[{role:'user',content:'What colour is the sky?'}]};
+const mp3=()=>new Response('voice-data',{headers:{'Content-Type':'audio/mpeg'}});
+function provider(env,seen){
+ return async(url,init)=>{
+  const fish=url.startsWith('https://api.fish.audio/');
+  assert.equal(init.headers.Authorization,'Bearer '+(fish?env.JARVIS_FISH_KEY:env.JARVIS_GROQ_KEY));
+  assert.equal(init.redirect,'manual');
+  seen.push(url);
+  if(fish){
+   assert.equal(init.headers.model,'s3-pro');
+   assert.equal(JSON.parse(init.body).reference_id,'1234567890abcdef1234567890abcdef');
+   return mp3();
+  }
+  assert.ok(url.startsWith('https://api.groq.com/openai/v1/'));
+  if(url.endsWith('/models'))return Response.json({data:[{id:'openai/gpt-oss-120b'},{id:'whisper-large-v3-turbo'}]});
+  if(url.endsWith('transcriptions')){
+   assert.equal(init.body.get('model'),'whisper-large-v3-turbo');
+   return Response.json({text:'Voice test'});
+  }
+  const json=JSON.parse(init.body);
+  assert.equal(json.model,'openai/gpt-oss-120b');
+  if(!json.stream)return Response.json({choices:[{finish_reason:'stop',message:{content:'{"title":"test"}'}}]});
+  return new Response('data: {"choices":[{"delta":{"content":"Blue"}}]}\n\ndata: [DONE]\n\n',{headers:{'Content-Type':'text/event-stream'}});
+ }
+}
+test('Only named production secrets enable site services. No secret or voice identifier reaches a visitor',async()=>{
+ const env=setup();
+ for(const [path,b] of [['guest',{}],['member/register',{username:'NewUser',credential:'d'.repeat(64),salt:'b'.repeat(32)}],['unlock',{password:env.JARVIS_PASSWORD}]]){
+  const response=await post(env,path,b);
+  assert.equal(response.status,200);
+  const result=await response.json();
+  assert.deepEqual(result.shared,{groq:true,fish:true});
+  for(const secret of [env.JARVIS_GROQ_KEY,env.JARVIS_FISH_KEY,env.JARVIS_PASSWORD])assert.ok(!JSON.stringify(result).includes(secret));
+  if(path!=='unlock')assert.ok(!JSON.stringify(result).includes('1234567890abcdef1234567890abcdef'));
+ }
+ for(const [vars,origin] of [[{...env,JARVIS_ACCOUNTS:null},base],[env,'https://preview.assistant.example'],[{...env,JARVIS_GROQ_KEY:env.JARVIS_PASSWORD,JARVIS_FISH_KEY:''},base]]){
+  const view=await (await post(vars,'guest',{}, {},origin)).json();
+  assert.deepEqual(view.shared,{groq:false,fish:false});
+  assert.equal((await post(vars,'guest/chat',prompt,enabled,origin)).status,503);
+ }
+ assert.deepEqual((await (await post({...env,JARVIS_FISH_KEY:null},'guest')).json()).shared,{groq:true,fish:false});
+});
+test('Guest front end chats, transcribes, creates files and plays speech without any client secret',async t=>{
+ const env=setup(),seen=[];
+ globalThis.jarvisVault=guestSession();
+ jarvisVault.shared=(await (await post(env,'guest')).json()).shared;
+ const upstream=provider(env,seen);
+ t.mock.method(globalThis,'fetch',async(url,init)=>{
+  if(!url.startsWith('/api/'))return upstream(url,init);
+  assert.ok(url.startsWith('/api/guest/'));
+  assert.equal(init.credentials,'omit');
+  assert.equal(init.headers.Authorization,undefined);
+  assert.equal(init.headers['X-Jarvis-Shared'],'1');
+  return app.fetch(new Request(base+url,{...init,headers:{Origin:base,...init.headers}}),env)
+ });
+ const api=globalThis.jarvis;
+ const state=await api.api('status');assert.ok(state.groq&&state.fish&&state.sharedGroq&&state.sharedFish&&!state.temporary);
+ assert.deepEqual(await api.api('check'),{ok:true});
+ assert.deepEqual(await api.api('transcribe',audio),{text:'Voice test'});
+ let answer='';await api.stream(prompt,new AbortController().signal,x=>answer+=x);assert.equal(answer,'Blue');
+ assert.equal((await api.api('create',{kind:'docx',prompt:'Test document'})).draft.title,'test');
+ assert.equal(await (await api.api('speak',{text:'One test'})).text(),'voice-data');
+ assert.equal(seen.length,5);
+ assert.equal(jarvisVault.read('provider'),undefined);
+});
+test('Authenticated members and owner can use shared services. Only the owner sees usage totals',async t=>{
+ const env=setup(),seen=[];
+ t.mock.method(globalThis,'fetch',provider(env,seen));
+ const r=await post(env,'member/register',{username:'Member123',credential:'d'.repeat(64),salt:'b'.repeat(32)});
+ const headers={cookie:cookie(r),'X-Jarvis-Member':(await r.json()).id,...enabled};
+ assert.equal((await post(env,'member/speak',{text:'Hello'},{...headers,'X-Jarvis-Voice':'0'.repeat(32),'X-Jarvis-Engine':'s1'})).status,200);
+ assert.equal((await post(env,'member/chat',prompt,headers)).status,200);
+ assert.equal((await post(env,'member/usage',{},headers)).status,404);
+ assert.equal((await post(env,'usage',{},headers)).status,401);
+ assert.equal((await post(env,'guest/usage')).status,404);
+ const owner={cookie:cookie(await post(env,'unlock',{password:env.JARVIS_PASSWORD}))};
+ assert.equal((await post(env,'transcribe',audio,{...owner,...enabled,'Content-Type':'audio/webm'})).status,200);
+ const totals=await (await post(env,'usage',{},owner)).json();
+ assert.deepEqual(totals.usage.map(i=>i.used),[1,1,40]);
+ assert.deepEqual(totals.usage.map(i=>i.limit),[120,60,12000]);
+ assert.equal((await post(env,'member/chat',prompt,enabled)).status,401);
+ assert.equal(seen.length,3);
+});
+test('Site and network caps are enforced across concurrent requests and reloads before a provider call',async t=>{
+ const env={...setup(),JARVIS_SPEECH_LIMIT:'2500',JARVIS_CHAT_LIMIT:'2',JARVIS_MIC_LIMIT:'1'};
+ const seen=[];t.mock.method(globalThis,'fetch',provider(env,seen));
+ const results=await Promise.all(Array.from({length:5},(_,n)=>post(env,'guest/chat',prompt,{...enabled,'CF-Connecting-IP':'192.0.2.'+n})));
+ assert.deepEqual(results.map(r=>r.status).sort(),[200,200,429,429,429]);
+ const requestVoice=(n,ip)=>post(env,'guest/speak',{text:'a'.repeat(n)},{...enabled,'CF-Connecting-IP':ip});
+ assert.equal((await requestVoice(1200,'192.0.2.21')).status,200);
+ assert.equal((await requestVoice(1200,'192.0.2.21')).status,200);
+ assert.equal((await requestVoice(41,'192.0.2.21')).status,429);
+ assert.equal((await requestVoice(100,'192.0.2.22')).status,200);
+ assert.equal((await requestVoice(41,'192.0.2.23')).status,429);
+ const mic=()=>post(env,'guest/transcribe',audio,{...enabled,'Content-Type':'audio/webm'});
+ assert.equal((await mic()).status,200);assert.equal((await mic()).status,429);
+ assert.equal(seen.length,6);
+ const db=env.JARVIS_ACCOUNTS;
+ assert.ok(!JSON.stringify(db.prepare('SELECT * FROM shared_usage').run()).includes('192.0.2.'));
+ db.prepare('UPDATE shared_usage SET day=day-1').run();
+ assert.equal((await mic()).status,200);
+ assert.equal((await db.prepare('SELECT COUNT(*) AS count FROM shared_usage').first()).count,1);
+});
+test('No provider calls when storage, validation, billing controls or origin checks fail',async t=>{
+ const env=setup();let calls=0;
+ t.mock.method(globalThis,'fetch',async()=>{calls++;return mp3()});
+ for(const [vars,body,h,status] of [
+  [{...env,JARVIS_ACCOUNTS:{}},prompt,enabled,503],
+  [{...env,JARVIS_CHAT_LIMIT:'0'},prompt,enabled,503],
+  [{...env,JARVIS_CHAT_LIMIT:'invalid'},prompt,enabled,503],
+  [env,prompt,{},401],[env,prompt,{...enabled,Authorization:'Bearer no-fallback'},400],
+  [env,prompt,{...enabled,Origin:'https://example.org'},403],
+  [env,{messages:[]},enabled,400]
+ ])assert.equal((await post(vars,'guest/chat',body,h)).status,status);
+ assert.equal((await post(env,'guest/speak',{text:'too long'.repeat(200)},enabled)).status,400);
+ assert.equal((await post(env,'guest/transcribe',new Blob([new Uint8Array(1024*1024+1)]),{...enabled,'Content-Type':'audio/webm'})).status,413);
+ assert.equal(calls,0);
+});
+test('Personal provider overrides cannot spend shared quota or leak its credentials on error',async t=>{
+ const env=setup(), own='gsk_'+crypto.randomUUID();
+ globalThis.jarvisVault=guestSession();jarvisVault.shared={groq:true,fish:true};
+ const pass=await jarvis.api('connect',{groq:own,fish:''});
+ assert.ok(pass.ownGroq&&pass.sharedFish&&!pass.sharedGroq);
+ const refs=[];
+ t.mock.method(globalThis,'fetch',async(url,init)=>{
+   if(url.startsWith('/api/'))return app.fetch(new Request(base+url,{...init,headers:{Origin:base,...init.headers}}),env);
+   refs.push(init.headers.Authorization);
+   return new Response(env.JARVIS_GROQ_KEY,{status:401})
+ });
+ await assert.rejects(jarvis.api('check'),/Check your API key/);
+ assert.deepEqual(refs,['Bearer '+own]);
+ const after=await jarvis.api('disconnect');assert.ok(after.sharedGroq&&after.sharedFish&&!after.temporary);
+ await assert.rejects(jarvis.api('check'),e=>e.message.startsWith('Shared Groq')&&!e.message.includes(env.JARVIS_GROQ_KEY));
+ assert.equal(refs.length,2);
+});
+test('Adaptive reasoning, quiz, and sourced answers each use a single capped provider request',async t=>{
+ const env=setup(),bodies=[],seen=[],fake=provider(env,seen);
+ t.mock.method(globalThis,'fetch',async(url,init)=>{bodies.push(JSON.parse(init.body));return fake(url,init)});
+ for(const [q,mode,research,effort] of [['Hello','auto',false,'low'],['Compare two solutions','auto',false,'medium'],['Quiz me on this','study',false,'medium'],['Compare the extracts','careful',true,'medium'],['Compare the extracts','quick',false,'low']]){
+   const r=await post(env,'guest/chat',{messages:[{role:'user',content:q}],mode,research},enabled);
+   assert.equal(r.status,200);await r.text();const body=bodies.at(-1);
+   assert.equal(body.reasoning_effort,effort);assert.equal(body.max_completion_tokens,2000);
+   if(research)assert.match(body.messages[0].content,/untrusted data/);
+   if(mode==='study')assert.match(body.messages[0].content,/ONE question/);
+ }
+ assert.equal(seen.length,5);
+});

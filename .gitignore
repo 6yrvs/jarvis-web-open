@@ -1,0 +1,17 @@
+public/
+.wrangler/
+node_modules/
+.env
+.env.*
+.dev.vars
+*.zip
+*.pem
+*.key
+*.db
+*.sqlite*
+*.log
+.DS_Store
+
+.dev.vars.*
+*.env
+*.sqlite
