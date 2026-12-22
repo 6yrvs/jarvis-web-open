@@ -1,5 +1,9 @@
 # JARVIS Web
 
+**[Open JARVIS ↗](https://jarvis-orbit.pages.dev/)**
+
+Choose **Continue as guest** to try JARVIS in your browser without an account or a download. If you already have an account, choose **Sign in**.
+
 A personal assistant you can run in your browser and host on your own Cloudflare Pages project. Start in guest mode with a calculator, tasks, focus timers and Office file creation. Add AI chat and voice when you want them.
 
 [Run locally](#run-locally) · [Connect AI and voice](#connect-ai-and-voice) · [Host a copy](#host-a-copy) · [Licence](#licence)
