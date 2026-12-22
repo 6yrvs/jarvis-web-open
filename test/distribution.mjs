@@ -16,6 +16,7 @@ const guest=async(env={},host=origin)=>{
 };
 test('Guest mode runs without credentials and offers source before and after sign-in',async()=>{
  const {shared,html}=await guest();
+ assert.match(readFileSync('public/_worker.js','utf8'),/const SITE_DEFAULTS=\{"origin":"","voiceId":""\};/);
  assert.deepEqual(shared,{groq:false,fish:false});
  const source=new URL(process.env.JARVIS_SOURCE_URL||'https://github.com/6yrvs/jarvis-web-open').href.replaceAll('&','&amp;');
  for(const markup of [html,readFileSync('public/index.html','utf8')]){

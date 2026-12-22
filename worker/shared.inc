@@ -2,7 +2,7 @@
 // Restrict shared billing to the live origin, including after rollback or redeployment.
 // Shared access requires one explicitly configured HTTPS origin and a database.
 function sharedOrigin(env){
- const origin=env.JARVIS_PUBLIC_ORIGIN;
+ const origin=env.JARVIS_PUBLIC_ORIGIN??SITE_DEFAULTS.origin;
  if(typeof origin!=='string'||!origin.startsWith('https://'))return '';
  try{
    const url=new URL(origin);
@@ -10,7 +10,7 @@ function sharedOrigin(env){
  }catch{return ''}
 }
 function siteVoice(env){
- const id=env.JARVIS_VOICE_ID;
+ const id=env.JARVIS_VOICE_ID??SITE_DEFAULTS.voiceId;
  return typeof id==='string'&&/^[0-9a-f]{32}$/i.test(id)?id:'';
 }
 const usageTables=new WeakSet();
