@@ -143,7 +143,6 @@ async function start(mode){
    await Promise.all([import('./engine.js'),import('./format.js'),import('./orbit.js'),import('./day.js')]);
    await import('./console.js');
    opened=true;
-   window.jarvisVault.showUpdates?.();
    addEventListener('pageshow',e=>{if(e.persisted)lock(false)});
    if(guest){
      addEventListener('pagehide',()=>{v.close();document.body.classList.add('locked')},{once:true});

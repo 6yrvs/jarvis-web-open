@@ -9,7 +9,7 @@ const {html}=await (await app.fetch(new Request(origin+'/api/guest',{method:'POS
 const event={preventDefault(){}};
 const later=()=>new Promise(r=>setImmediate(r));
 
-async function dashboard(ownerSync,memberId='',releasePrefs){
+async function dashboard(ownerSync,memberId='',releasePrefs,keepWelcome=false){
  const listeners={},saved=new Map(),calls=[],downloads=[];
  class Node {
   constructor(tag){this.tag=tag;this.value='';this.style={};this.dataset={};this.children=[];this.text='';this.html='';this.events={};this.innerHTML='';this.scrollTop=0;this.hidden=false;
@@ -55,6 +55,7 @@ async function dashboard(ownerSync,memberId='',releasePrefs){
  env.window=env;
  for(const name of ['day.js','console.js'])vm.runInContext(src(name),env,{filename:name});
  await later();
+ if(!keepWelcome&&$('panel').open)$('releaseDone').click();
  return {$,saved,calls,downloads,env,listeners,buttons,submit:async q=>{$('query').value=q;$('bar').onsubmit(event);await later()},open:id=>buttons.find(b=>b.dataset.panel===id).click()};
 }
 test('Ctrl K, filter, keyboard selection, add, complete, undo, My day and timer presets stay local',async()=>{
@@ -221,7 +222,7 @@ test('Locking immediately after an owner edit flushes the last change first',asy
  $('alias').value='Taylor';$('alias').onchange();await $('signout').click();
  assert.deepEqual(changes.slice(-2),['Taylor','locked']);
 });
-test('The update log opens for each role with matching version and date, and can be reopened',async()=>{
+test('Dashboard startup shows the current log for every role even when the sign-in screen predates the release',async()=>{
  const {updates}=await import('../public/updates.js');
  const {version,date}=updates[0];
  assert.ok(html.includes('datetime="'+date+'"'));
@@ -230,8 +231,7 @@ test('The update log opens for each role with matching version and date, and can
  for(const group of ['Added','Removed','Fixed','Being improved'])assert.ok(html.includes(group+'</h3>'));
  const owner={exchange:async x=>x,close(){}};
  for(const role of ['guest','member','owner']){
-   const {$,env,saved}=await dashboard(role==='owner'?owner:null,role==='member'?'demo':'');
-   env.jarvisVault.showUpdates();
+   const {$,env,saved}=await dashboard(role==='owner'?owner:null,role==='member'?'demo':'',undefined,true);
    assert.equal($('updates').hidden,false);assert.equal($('panel').open,true);
    assert.equal($('updates').dataset.version,version);
    assert.equal($('releaseChoice').hidden,role==='guest');
@@ -247,8 +247,7 @@ test('The update log opens for each role with matching version and date, and can
 test('Only show new versions hides a repeat and opens the next update',async()=>{
  const {updates}=await import('../public/updates.js');
  for(const version of [updates[0].version,'0.0.1']){
-   const {$,env,saved}=await dashboard(null,'test-member',{onlyNew:true,version});
-   env.jarvisVault.showUpdates();
+   const {$,env,saved}=await dashboard(null,'test-member',{onlyNew:true,version},true);
    assert.equal(!!$('panel').open,version!==updates[0].version);
    if($('panel').open)assert.equal(saved.get('releasePrefs').version,updates[0].version);
  }

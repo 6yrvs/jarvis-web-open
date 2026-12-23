@@ -139,11 +139,11 @@
 <header><h2 id="panelTitle"></h2><button id="close" aria-label="Close"><svg><use href="#i-x"/></svg></button></header>
 <div id="inside">
 <section id="updates" data-title="What’s new" data-version="__WEB_VERSION__" hidden>
- <div class="releaseScroll" tabindex="0" aria-label="Release notes">__RELEASE_NOTES__</div>
+ <div class="releaseScroll" role="region" tabindex="0" aria-label="Release notes">__RELEASE_NOTES__</div>
  <div class="releaseFoot">
   <span id="releaseHint">Reopen in Settings</span>
   <label id="releaseChoice" hidden><input type="checkbox" id="onlyNew">Only show new versions</label>
-  <button type="button" class="primary" id="releaseDone">Got it <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+  <button type="button" class="primary" id="releaseDone" data-close>Got it <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
  </div>
 </section>
 <section id="preferences" data-title="Settings" hidden>

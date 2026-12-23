@@ -392,3 +392,14 @@ body.locked>aside,body.locked>main,body.locked>#toast{display:none}
 @media(max-width:520px){.top:has(#timer:not([hidden])) #network span{display:none}}
 #exitGuest{width:auto;white-space:nowrap;flex-shrink:0;height:35px}
 @media(max-width:365px){.guest #network span{display:none}.right{gap:6px}#exitGuest{font-size:.77rem;padding:5px 7px}}
+@media(max-height:845px) and (min-width:541px){
+ #panel.releaseView{max-height:94dvh;width:min(574px,94vw)}
+ #panel.releaseView>header{padding-block:8px}
+ .releaseIntro{padding-block:15px}
+ .releaseIntro:before{background-size:154px}
+ .releaseIntro strong{font-size:1.7rem}
+ .change{padding-block:11px}
+ .change ul{margin-top:5px;line-height:1.42}
+ .change li+li{margin-top:4px}
+ .releaseFoot{padding-block:12px}
+}

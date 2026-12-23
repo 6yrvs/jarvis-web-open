@@ -178,7 +178,6 @@ $('answerMode').onchange=()=>{prefs.answerMode=$('answerMode').value;save('prefs
 $('alias').onchange=()=>{prefs.name=$('alias').value.trim().slice(0,18);if(sensitive.test(prefs.name))prefs.name='';save('prefs',prefs);sync()};
 for(const k of ['hour','motion','saveHistory'])$(k).onchange=()=>{
  prefs[k]=$(k).checked;
-
  save('prefs',prefs);sync();
 };
 $('volume').oninput=()=>{prefs.volume=+$('volume').value;api.setVolume(prefs.volume/100);save('prefs',prefs)};
@@ -211,11 +210,13 @@ $('onlyNew').onchange=rememberRelease;
 $('releaseChoice').hidden=guest;
 $('releaseHint').hidden=!guest;
 $('releaseDone').onclick=()=>panel.close();
-jarvisVault.showUpdates=()=>{
+// The gate can be older than the dashboard when a deployment happens
+// between page load and sign-in. Start the log from this dashboard.
+function showUpdates(){
  if(!guest&&releasePrefs.onlyNew&&releasePrefs.version===version)return;
  open('updates');
  if(!guest&&releasePrefs.onlyNew)rememberRelease();
-};
+}
 function open(id,back=''){
  if(!panel.open){stop();panel.showModal()}
  cancelTools();
@@ -498,7 +499,7 @@ function renderActions(){
    ['Create file','word powerpoint excel slides document',()=>open('files','actions')],
    ['Write code','developer',()=>open('coding','actions')],
    ['Voice & AI','models audio',()=>open('voices','actions')],
-   ['What’s new','update log changelog release notes version fixes',()=>open('updates','actions')],
+   ['What’s new',"what's new update log changelog release notes version fixes",()=>open('updates','actions')],
    ['Settings','preferences account answers automatic careful study quick',()=>open('preferences','actions')]
  ];
  if(current.length)tools.push(['Save current chat','export download text',()=>{panel.close();exportChat()}]);
@@ -887,5 +888,5 @@ document.addEventListener('keydown',e=>{
 addEventListener('pagehide',()=>{stop();cancelTools();wipe();clearFile();drafts.clear();taskUndo=null;detach()});
 addEventListener('online',()=>{link();refresh()});addEventListener('offline',link);
 setInterval(()=>{if(!document.hidden)clock()},1000);
-sync();schedule();resize();refresh();beginOwner();
+sync();schedule();resize();refresh();beginOwner();showUpdates();
 })();
