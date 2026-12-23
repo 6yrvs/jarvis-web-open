@@ -409,7 +409,9 @@ function connections(){
  $('siteUsage').hidden=guest||!!jarvisVault.memberId||!included;
  $('chatSource').textContent=source(cfg.ownGroq,shared.groq);
  $('speechSource').textContent=cfg.sharedFish?'S3 Pro Free':source(cfg.ownFish,shared.fish);
- $('sharedNote').textContent=(cfg.sharedGroq&&cfg.sharedFish?'No keys needed. ':cfg.temporary?'Personal keys take priority. ':'')+'Shared usage resets at midnight UTC.';
+ $('sharedNote').textContent=owner
+   ?'Owner access · No J.A.R.V.I.S. usage cap. Provider limits and charges still apply.'
+   :(cfg.sharedGroq&&cfg.sharedFish?'No keys needed. ':cfg.temporary?'Personal keys take priority. ':'')+'Shared usage resets at midnight UTC.';
  $('personalTitle').textContent=included?'Personal connections (optional)':'Personal connections';
  $('personalSetup').open=!included||!cfg.groq||!cfg.fish||!!resumeAction;
  $('voiceIntro').textContent=cfg.groq&&cfg.fish?'Tap the core to talk. Turn on Voice replies to hear typed answers too. Tap Stop or say “stop listening” to finish.':'Groq handles chat and dictation. Fish Audio reads replies aloud.';

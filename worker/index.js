@@ -116,7 +116,10 @@ async function api(path,req,env,ownerSession=false){
   if(!['chat','create','search','speak','check','transcribe'].includes(path))return fail('Unknown route.',404);
   const uid=req.headers.get('CF-Connecting-IP')||'local';
   if(req.method!=='POST'||req.headers.get('Origin')!==new URL(req.url).origin)return fail('Open J.A.R.V.I.S. directly.',403);
-  if(limited(uid,path))return fail('Too many requests. Wait a minute.',429);
+  // Only the authenticated owner route can pass true. Never infer a role from client fields.
+  const ownerAI=ownerSession===true&&['chat','create','transcribe','speak'].includes(path);
+  if(!ownerAI&&limited(ownerSession?'owner:'+uid:uid,path))return fail('Too many requests. Wait a minute.',429);
+  const reserveUnits=(kind,units)=>reserve(env,req,kind,units,ownerAI);
   const type=(req.headers.get('Content-Type')||'').split(';')[0].trim().toLowerCase();
   const shared=path!=='search'&&req.headers.get('X-Jarvis-Shared')==='1';
   if(shared&&req.headers.has('Authorization'))return fail('Choose either shared access or a personal connection.');
@@ -129,7 +132,7 @@ async function api(path,req,env,ownerSession=false){
     if(typeof ext!=='string')return fail('Unsupported recording format.',415);
     const audio=await read(req,shared?1024*1024:6*1024*1024);
     if(audio.size<256)return fail('Recording too short.');
-    if(shared){const denied=await reserve(env,req,'mic',1);if(denied)return denied}
+    if(shared){const denied=await reserveUnits('mic',1);if(denied)return denied}
     const form=new FormData();
     form.set('file',audio.slice(0,audio.size,type),'turn.'+ext);
     form.set('language','en');form.set('model',cfg.stt);form.set('response_format','json');
@@ -161,7 +164,7 @@ async function api(path,req,env,ownerSession=false){
     if(shared){
       const size=encoder.encode(b.text).length;
       if(size>1800)return fail('Use a shorter voice request.',413);
-      const denied=await reserve(env,req,'speech',Math.max(40,size));if(denied)return denied;
+      const denied=await reserveUnits('speech',Math.max(40,size));if(denied)return denied;
     }
     const r=await call('https://api.fish.audio/v1/tts',cfg.fish,{text:b.text.replace(/\bj\.a\.r\.v\.i\.s\./gi,'Jarvis'),reference_id:cfg.voice,format:'mp3'},req,{model:cfg.engine});
     if(!r.ok)return providerError(r,'Fish Audio');
@@ -183,7 +186,7 @@ async function api(path,req,env,ownerSession=false){
     if(typeof b.kind!=='string')return fail('Choose a supported tool.');
     if(b.kind==='operator'&&!ownerSession)return fail('Operator requires owner sign-in.',403);
     if(!Object.hasOwn(FILE_SPECS,b.kind)||typeof b.prompt!=='string'||!b.prompt.trim()||b.prompt.length>6000)return fail('Check your file type and description.');
-    if(shared){const denied=await reserve(env,req,'chat',4);if(denied)return denied}
+    if(shared){const denied=await reserveUnits('chat',4);if(denied)return denied}
     const {schema,instruction}=FILE_SPECS[b.kind];
     const r=await call(groqURL+'chat/completions',cfg.groq,{model:cfg.model,stream:false,max_completion_tokens:5600,
       include_reasoning:false,reasoning_effort:'low',
@@ -201,7 +204,7 @@ async function api(path,req,env,ownerSession=false){
   const turns=b.messages;
   if(!Array.isArray(turns)||turns.length>21||turns.length%2!==1||turns.some((m,i)=>m?.role!==(i%2?'assistant':'user')||typeof m.content!=='string'||m.content.length>6500||!m.content.trim())||turns.reduce((sum,m)=>sum+m.content.length,0)>24000)return fail('Invalid conversation. Start a new chat.');
   const title=typeof b.name==='string'&&/^[\p{L}\p{M} .'-]{1,18}$/u.test(b.name)?' Chosen name is '+JSON.stringify(b.name)+'.':'';
-  if(shared){const denied=await reserve(env,req,'chat',1);if(denied)return denied}
+  if(shared){const denied=await reserveUnits('chat',1);if(denied)return denied}
   const mode=['quick','study','careful'].includes(b.mode)?b.mode:'auto';
   const plan=advise(turns,mode,b.voice===true);
   const today=new Date().toLocaleDateString('en-GB',{timeZone:'Europe/London',dateStyle:'long'});

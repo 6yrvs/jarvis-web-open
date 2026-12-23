@@ -53,11 +53,13 @@ async function ensureUsage(db){
  usageTables.add(db);
 }
 const todayUTC=()=>Math.floor(Date.now()/86400000);
-async function reserve(env,req,kind,units){
+async function reserve(env,req,kind,units,ownerAI=false){
  const db=env.JARVIS_ACCOUNTS,day=todayUTC();
  const total=dailyLimit(env,kind),perNetwork=Math.min(total,quotas[kind].network);
  const label={chat:'AI',mic:'transcription',speech:'voice'}[kind];
  if(!total)return fail('Shared '+label+' is switched off.',503);
+ // An explicit off switch still applies. Owner activity never draws on visitor allowances.
+ if(ownerAI===true)return null;
  const exhausted=()=>fail('The shared '+label+' limit for this network or site has been reached. It resets at midnight UTC.',429);
  if(units>perNetwork)return exhausted();
  try{

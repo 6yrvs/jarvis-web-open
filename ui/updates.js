@@ -1,6 +1,11 @@
 // Put the newest web release first. Only include changes that have been verified.
 // Older entries remain accessible from the same update log.
 export const updates=[{
+ version:'1.13.3',date:'2026-12-23',
+ fixed:[
+  'Owner AI requests no longer use the guest and member allowance. Guest and member limits stay the same.'
+ ]
+},{
  version:'1.13.2',date:'2026-12-23',
  fixed:[
   'Operator now checks common arithmetic formats and calculates the answer itself. New goal stays clear of Pause when a run finishes.'

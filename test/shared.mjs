@@ -89,10 +89,65 @@ test('Authenticated members and owner can use shared services. Only the owner se
  assert.equal((await post(env,'speak',{text:'Hello'},{...owner,...enabled,'X-Jarvis-Engine':'s3-pro'})).status,200);
  assert.equal((await post(env,'transcribe',audio,{...owner,...enabled,'Content-Type':'audio/webm'})).status,200);
  const totals=await (await post(env,'usage',{},owner)).json();
- assert.deepEqual(totals.usage.map(i=>i.used),[1,1,80]);
+ assert.deepEqual(totals.usage.map(i=>i.used),[1,0,40]);
  assert.deepEqual(totals.usage.map(i=>i.limit),[120,60,12000]);
  assert.equal((await post(env,'member/chat',prompt,enabled)).status,401);
  assert.equal(seen.length,4);
+});
+test('Only an authenticated owner can use AI when the site and network allowances are full',async t=>{
+ const env={...setup(),JARVIS_CHAT_LIMIT:'2',JARVIS_MIC_LIMIT:'1',JARVIS_SPEECH_LIMIT:'40'};
+ const seen=[];t.mock.method(globalThis,'fetch',provider(env,seen));
+ const network={...enabled,'CF-Connecting-IP':'192.0.2.201'};
+ const login=await post(env,'unlock',{password:env.JARVIS_PASSWORD},network);
+ const owner={...network,cookie:cookie(login)};
+ const registration=await post(env,'member/register',{username:'Reader201',credential:'d'.repeat(64),salt:'b'.repeat(32)},network);
+ const member={...network,cookie:cookie(registration),'X-Jarvis-Member':(await registration.json()).id};
+ const getUsage=async()=>((await (await post(env,'usage',{},owner)).json()).usage.map(row=>row.used));
+ const send=(path,b,h)=>post(env,path,b,b===audio?{...h,'Content-Type':'audio/webm'}:h);
+ const jobs=[['chat',prompt],['create',{kind:'docx',prompt:'Sample'}],['create',{kind:'study',prompt:'Maths'}],
+   ['create',{kind:'operator',prompt:'Make a note'}],['transcribe',audio],['speak',{text:'Hello'}]];
+ for(const [path,b] of jobs)assert.equal((await send(path,b,owner)).status,200,path);
+ assert.deepEqual(await getUsage(),[0,0,0]);
+ assert.equal((await send('guest/chat',prompt,network)).status,200);
+ assert.equal((await send('member/chat',prompt,member)).status,200);
+ assert.equal((await send('guest/transcribe',audio,network)).status,200);
+ assert.equal((await send('member/speak',{text:'Hello'},member)).status,200);
+ assert.deepEqual(await getUsage(),[2,1,40]);
+ const before=seen.length;
+ for(const [path,b] of jobs){
+   const expected=b.kind==='operator'?403:429;
+   assert.equal((await send('guest/'+path,b,owner)).status,expected,path);
+   assert.equal((await send('member/'+path,b,member)).status,expected,path);
+ }
+ assert.equal((await send('chat',prompt,member)).status,401);
+ assert.equal((await send('guest/chat',{...prompt,ownerSession:true},{...network,'X-Jarvis-Owner':'1'})).status,429);
+ assert.equal(seen.length,before);
+ for(const [path,b] of jobs)assert.equal((await send(path,b,owner)).status,200,path);
+ assert.equal(seen.length,before+jobs.length);
+ assert.deepEqual(await getUsage(),[2,1,40]);
+ env.JARVIS_PASSWORD=crypto.randomUUID();
+ assert.equal((await send('chat',prompt,owner)).status,401);
+ assert.equal(seen.length,before+jobs.length);
+});
+test('Owner planning is independent of visitor burst limits and still respects provider failures and disabled services',async t=>{
+ const env=setup(),seen=[],network={...enabled,'CF-Connecting-IP':'192.0.2.202'};
+ const owner={...network,cookie:cookie(await post(env,'unlock',{password:env.JARVIS_PASSWORD},network))};
+ const draft={kind:'operator',prompt:'Calculate a total'};
+ let busy=false;
+ t.mock.method(globalThis,'fetch',async(url,init)=>busy?new Response(null,{status:429}):provider(env,seen)(url,init));
+ for(let i=0;i<10;i++)assert.equal((await post(env,'guest/create',{kind:'study',prompt:'Revision'},network)).status,i<6?200:429);
+ assert.equal((await post(env,'guest/create',draft,network)).status,429);
+ for(let i=0;i<12;i++)assert.equal((await post(env,'create',draft,owner)).status,200);
+ assert.equal(seen.length,18);
+ for(const [key,path,body] of [['JARVIS_CHAT_LIMIT','create',draft],['JARVIS_MIC_LIMIT','transcribe',audio],['JARVIS_SPEECH_LIMIT','speak',{text:'Test'}]]){
+   const h=body===audio?{...owner,'Content-Type':'audio/webm'}:owner;
+   assert.equal((await post({...env,[key]:'0'},path,body,h)).status,503);
+ }
+ assert.equal(seen.length,18);
+ busy=true;
+ const failed=await post(env,'create',draft,owner);
+ assert.equal(failed.status,429);
+ assert.match((await failed.json()).error,/Groq/);
 });
 test('Shared voice errors distinguish access, credit and outages without exposing provider data',async t=>{
  const env=setup();

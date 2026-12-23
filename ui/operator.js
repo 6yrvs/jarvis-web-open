@@ -105,7 +105,7 @@ export function mount(root,env,outer,initial=''){
  const pause=button('Pause',()=>{hold=true;state='pausing';draw('Pausing after this step…')});
  const stop=button('Stop',halt,'opBtn opStop'),reset=button('New goal',clear);
  const controls=make('div','','opBar');controls.append(mic,submit);
- const privacy=make('p','For local steps, enter a calculation like 18 * 7 or “Note: Review cash flow” on each line. Other goals, revisions and submitted voice clips go to Groq. A shared AI plan uses 4 chat units. Searches use Wikipedia and Bing News. Save downloads before closing.','opHint');
+ const privacy=make('p','For local steps, enter a calculation like 18 * 7 or “Note: Review cash flow” on each line. Other goals, revisions and submitted voice clips go to Groq. Owner plans have no J.A.R.V.I.S. quota. Groq limits and charges still apply. Searches use Wikipedia and Bing News. Save downloads before closing.','opHint');
  const scope=make('p','Web Operator works inside J.A.R.V.I.S. For PC apps and window controls, use Operator in Windows.','opHint');
  // Keep New goal away from Pause so a late click cannot discard a just-completed run.
  band.append(reset);actions.append(run,pause,stop);
