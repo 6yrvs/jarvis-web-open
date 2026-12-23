@@ -90,7 +90,7 @@ test('New unsent chats are recoverable, late file reads cannot cross chats and e
  $('query').value='pending draft';$('attachment').files=[{name:'old.txt',size:4,text:()=>pending}];const ready=$('attachment').onchange();
  $('new').click();resolve('test');await ready;assert($('holding').hidden);
  await submit('Test a response');$('query').value='not sent';$('exportChat').click();
- assert.equal(downloads.length,1);assert.equal(await env.result.text(),'YOU\nTest a response\n\nJARVIS\nAI response\n');
+ assert.equal(downloads.length,1);assert.equal(await env.result.text(),'YOU\nTest a response\n\nJ.A.R.V.I.S.\nAI response\n');
  open('history');$('drafts').children[0].children[0].click();
  assert.equal($('query').value,'pending draft');
 });
@@ -226,7 +226,7 @@ test('Dashboard startup shows the current log for every role even when the sign-
  const {updates}=await import('../public/updates.js');
  const {version,date}=updates[0];
  assert.ok(html.includes('datetime="'+date+'"'));
- assert.ok(html.includes('JARVIS Web v'+version));
+ assert.ok(html.includes('J.A.R.V.I.S. Web v'+version));
  assert.doesNotMatch(html,/__WEB_VERSION__|__RELEASE_NOTES__/);
  for(const group of ['Added','Removed','Fixed','Being improved'])assert.ok(html.includes(group+'</h3>'));
  const owner={exchange:async x=>x,close(){}};
@@ -251,4 +251,18 @@ test('Only show new versions hides a repeat and opens the next update',async()=>
    assert.equal(!!$('panel').open,version!==updates[0].version);
    if($('panel').open)assert.equal(saved.get('releasePrefs').version,updates[0].version);
  }
+});
+test('The dotted brand appears in the gate and conversation, and both command spellings work',async()=>{
+ const page=src('index.html');
+ assert.ok(page.includes('<title>J.A.R.V.I.S. · Personal AI Assistant</title>'));
+ assert.ok(page.includes('alt="J.A.R.V.I.S."'));
+ assert.ok(html.includes('<h2>J.A.R.V.I.S.</h2>'));
+ assert.equal(src('title.svg').match(/<circle /g).length,6);
+ const {submit,$,calls}=await dashboard();
+ await submit('J.A.R.V.I.S., add task Read a chapter');
+ await submit('Hey Jarvis, add task Write a summary');
+ await submit('J.A.R.V.I.S., my day');
+ assert.match($('feed').textContent,/Read a chapter/);
+ assert.match($('feed').textContent,/Write a summary/);
+ assert.deepEqual(calls,['status']);
 });

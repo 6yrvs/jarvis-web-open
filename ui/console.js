@@ -170,7 +170,7 @@ $('home').onclick=$('brand').onclick=goHome;
 $('chats').onclick=()=>{showChat();input.focus()};
 $('expand').onclick=async()=>{
  try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}
- catch{toast('Full screen is unavailable here. Try opening JARVIS in its own tab.')}
+ catch{toast('Full screen is unavailable here. Try opening J.A.R.V.I.S. in its own tab.')}
 };
 if(!document.fullscreenEnabled)$('expand').hidden=true;
 document.addEventListener('fullscreenchange',()=>icon('expand',document.fullscreenElement?'shrink':'expand',document.fullscreenElement?'Exit full screen':'Full screen'));
@@ -327,7 +327,7 @@ async function setup(action){
    if(action==='preview'){
      if(!cfg.fish)throw Error('Enter your Fish Audio API key first.');
      const speech=preview=api.narration({onerror:e=>report('setupNote',e.message,true)});
-     report('setupNote','Preparing voice…');speech.write('Hello. JARVIS is online and ready to assist.');
+     report('setupNote','Preparing voice…');speech.write('Hello. Jarvis is online and ready to assist.');
      if(await speech.finish())report('setupNote','Voice preview complete.');preview=null;return
    }
    report('setupNote',guest?'Connected for this guest session.':'Connection saved in your encrypted profile.');
@@ -429,7 +429,7 @@ function exportChat(){
  const text=day.transcript(current.map(r=>({...r,answer:r.answer+referenceList(r)})));
  if(privateInfo(text)&&!confirm('This chat may contain private details. Save an unencrypted text file?'))return;
  const url=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
- const link=element('a');link.href=url;link.download='JARVIS chat '+new Date().toISOString().slice(0,10)+'.txt';
+ const link=element('a');link.href=url;link.download='J.A.R.V.I.S. chat '+new Date().toISOString().slice(0,10)+'.txt';
  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
 }
 $('exportChat').onclick=exportChat;
@@ -577,9 +577,9 @@ function calc(raw){
   }catch{return 'Check the expression and brackets.'}
 }
 function local(q){
- const clean=q.trim().replace(/^(?:(?:hey )?jarvis[ ,]+|please )+/i,'').replace(/[?!]+$/,'');
+ const clean=q.trim().replace(/^(?:(?:hey )?(?:jarvis|j\.a\.r\.v\.i\.s\.?)[ ,]+|please )+/i,'').replace(/[?!]+$/,'');
  const s=clean.toLowerCase().replace(/\.$/,'');let match;
- if(/^(hello|hi|hey|good morning|good afternoon|good evening|are you there|jarvis)$/.test(s))return 'Hello'+(prefs.name?', '+prefs.name:'')+'. How can I help?';
+ if(/^(hello|hi|hey|good morning|good afternoon|good evening|are you there|jarvis|j\.a\.r\.v\.i\.s\.?)$/.test(s))return 'Hello'+(prefs.name?', '+prefs.name:'')+'. How can I help?';
  if(/^(?:help|commands|what can you do)$/.test(s))return 'Use Quick actions (Ctrl + K) to find tools and chats. Try “My day”, “Add task revise”, “Done 1”, “Reopen 1” or “20% off £45”. Try “Research battery recycling”, “Think harder”, “Quiz me on this” or “Turn that into a PowerPoint”. Calculate “5 miles to km” and follow with “double it”. Change your answer style in Settings.'+(cfg.groq?' AI is connected.':' Open Voice & AI for connection options.');
  if(/^(?:time|what time is it|what(?:’s|'s| is) the time)$/.test(s))return new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:!prefs.hour});
  if(/^(?:date|today|what(?:’s|'s| is) (?:the |today.s )?date)$/.test(s))return new Date().toLocaleDateString('en-GB',{dateStyle:'full'});
@@ -594,7 +594,7 @@ function mine(q){
  feed.append(element('div',q,'mine'));
 }
 function answerView(text=''){
- const el=element('div',undefined,'answer'),img=element('img');img.src='/logo.svg';img.alt='JARVIS';
+ const el=element('div',undefined,'answer'),img=element('img');img.src='/logo.svg';img.alt='J.A.R.V.I.S.';
  const outer=element('div'),body=element('div',text,'words'),actions=element('div',undefined,'options');
  outer.append(body,actions);el.append(img,outer);feed.append(el);return {body,actions,outer}
 }
@@ -805,7 +805,7 @@ async function runSearch(){
    const {sources}=await api.api('search',{q},ac.signal);ac.signal.throwIfAborted();box.replaceChildren();
    const pack=sourcePack(sources);
    if(pack.sources.length){
-     box.append(button('Summarise with JARVIS',()=>{panel.close();ask('Summarise the search results for “'+q+'”. Cite the source numbers.',false,pack)},'soft'));
+     box.append(button('Summarise with J.A.R.V.I.S.',()=>{panel.close();ask('Summarise the search results for “'+q+'”. Cite the source numbers.',false,pack)},'soft'));
    }else box.append(element('p','No matching articles. Try a shorter search.'));
    pack.results.forEach((s,i)=>box.append(anchor(s.url,(i+1)+'. '+s.title),element('p',s.domain+' · '+s.excerpt.slice(0,200))));
  }catch(e){if(!ac.signal.aborted)box.replaceChildren(element('p',e.message))}
@@ -819,7 +819,7 @@ function clearFile(){
 function fileMode(){
  const ai=$('source').value==='ai',type=$('format').value;
  $('brief').maxLength=ai?6000:40000;
- $('titleRow').hidden=ai;$('briefLabel').textContent=ai?'What should JARVIS create?':'Content';
+ $('titleRow').hidden=ai;$('briefLabel').textContent=ai?'What should J.A.R.V.I.S. create?':'Content';
  $('brief').placeholder=ai?'Describe the topic, audience and details…':({docx:'Type or paste your text…',pptx:'Opening slide\nFirst point\nSecond point\n\nNext slide\nFirst point',xlsx:'Month, Sales, Costs\nJan, 600, 425\nFeb, 720, 430'})[type];
  $('fileHelp').textContent=ai?'Your brief goes to Groq. Check the downloaded file before using it.':({docx:'Each new line becomes a paragraph. Created in this browser.',pptx:'Separate slides with a blank line. Start each one with a title, then enter up to 4 points on separate lines. A cover slide is added.',xlsx:'Use commas or tabs between columns. The first row contains headers. Include a value for each column.'})[type];
 }

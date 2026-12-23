@@ -37,16 +37,16 @@
     }catch(e){
       if(signal?.aborted||e.name==='AbortError')throw e;
       if(globalThis.navigator?.onLine===false)throw Error('Your browser is offline. Reconnect and try again.');
-      throw Error('The browser could not reach JARVIS. Check your connection and retry.');
+      throw Error('The browser could not reach J.A.R.V.I.S. Check your connection and retry.');
     }
-    if(response.redirected||response.headers.get('content-type')?.includes('text/html'))throw Error('The JARVIS service is unavailable. Try again later.');
+    if(response.redirected||response.headers.get('content-type')?.includes('text/html'))throw Error('The J.A.R.V.I.S. service is unavailable. Try again later.');
     if(response.headers.get('X-Jarvis-Locked')==='1'){jarvisVault.lock(false);throw Error('Please sign in again.');}
     if(!response.ok){
       const info=await response.json().catch(()=>({}));
-      throw Object.assign(new Error(info.error||'JARVIS returned an error ('+response.status+'). Please retry.'),{status:response.status});
+      throw Object.assign(new Error(info.error||'J.A.R.V.I.S. returned an error ('+response.status+'). Please retry.'),{status:response.status});
     }
     if(path==='chat'||path==='speak')return response;
-    if(!response.headers.get('content-type')?.includes('application/json'))throw Error('Unexpected response from JARVIS.');
+    if(!response.headers.get('content-type')?.includes('application/json'))throw Error('Unexpected response from J.A.R.V.I.S.');
     return response.json();
   };
   async function stream(body,signal,write){
@@ -217,7 +217,7 @@
     const ctx=unlock();
     let manual=()=>{};
     async function record(){
-      if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error('Microphone capture is unavailable. Open JARVIS in Chrome over HTTPS or localhost.');
+      if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error('Microphone capture is unavailable. Open J.A.R.V.I.S. in Chrome over HTTPS or localhost.');
       const mime=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus','audio/webm'].find(type=>MediaRecorder.isTypeSupported(type));
       if(!mime)throw Error('No supported recording format. You can still type.');
       if(ctx.audioWorklet&&!meters.has(ctx)){

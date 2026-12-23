@@ -4,7 +4,7 @@ let opened=false,busy=false,view='home',returnTo;
 const trouble=s=>$('problem').textContent=s;
 async function auth(path,body={},memberId=''){
  const r=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json',...(memberId?{'X-Jarvis-Member':memberId}:{})},cache:'no-store',signal:AbortSignal.timeout(path==='member/logout'||path==='lock'?4000:20000),credentials:path==='guest'?'omit':'same-origin',redirect:'error',body:JSON.stringify(body)});
- if(!r.headers.get('Content-Type')?.includes('application/json'))throw Error('The JARVIS service is unavailable. Reload and try again.');
+ if(!r.headers.get('Content-Type')?.includes('application/json'))throw Error('The J.A.R.V.I.S. service is unavailable. Reload and try again.');
  const result=await r.json();
  if(!r.ok)throw Error(result.error||'Unable to sign in.');
  return result;
@@ -28,7 +28,7 @@ function navigate(next){
  $('memberName').placeholder=signup?'3–24 letters, numbers or _':'Your username';
  $('memberSubmit').textContent=signup?'Create account':'Sign in';
  $('gateTitle').textContent=owner?'Owner sign-in':$('memberSubmit').textContent;
- $('switchNote').textContent=signup?'Already have an account?':'New to JARVIS?';
+ $('switchNote').textContent=signup?'Already have an account?':'New to J.A.R.V.I.S.?';
  $('switchMode').textContent=signup?'Sign in':'Create account';
  $('accountHint').textContent=signup?'Use a unique password and keep it safe. There’s no email reset. Your chats, tasks and keys stay in this browser.':'Sign in on any device. Saved chats, tasks and keys stay in the browser where you saved them.';
  if(home){
@@ -76,7 +76,7 @@ async function start(mode){
      markup=result.html;shared=result.shared||{};
      v=guestSession();
    }else{
-     if(!crypto.subtle)throw Error('Open JARVIS over HTTPS to sign in.');
+     if(!crypto.subtle)throw Error('Open J.A.R.V.I.S. over HTTPS to sign in.');
      const {exists,unlock}=await import('./store.js');
      let result,storageID;
      if(member){
@@ -107,7 +107,7 @@ async function start(mode){
    $('entry').removeAttribute('aria-busy');
    chosen.replaceChildren(...label);busy=false;
    if(registered)navigate('login');
-   const message=err.name==='OperationError'?'Your saved profile uses a different password. Use a fresh browser profile to start separately.':err.name==='TypeError'?'Couldn’t reach JARVIS. Check your connection and try again.':err.message||'Couldn’t sign in.';
+   const message=err.name==='OperationError'?'Your saved profile uses a different password. Use a fresh browser profile to start separately.':err.name==='TypeError'?'Couldn’t reach J.A.R.V.I.S. Check your connection and try again.':err.message||'Couldn’t sign in.';
    trouble(registered?'Account created. Allow cookies and browser storage, then sign in.':message);
    if(!guest)$(member?'memberPass':'pass').focus();
    return
@@ -161,7 +161,7 @@ async function start(mode){
    if(!guest)await revoke();
    document.body.classList.add('locked');
    const retry=document.createElement('button');
-   retry.className='primary';retry.textContent='Couldn’t open JARVIS. Reload';retry.onclick=()=>location.reload();
+   retry.className='primary';retry.textContent='Couldn’t open J.A.R.V.I.S. Reload';retry.onclick=()=>location.reload();
    document.body.replaceChildren(retry);
  }
 }

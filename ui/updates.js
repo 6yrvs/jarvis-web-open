@@ -1,6 +1,15 @@
 // Put the newest web release first. Only include changes that have been verified.
 // Older entries remain accessible from the same update log.
 export const updates=[{
+ version:'1.11.2',date:'2026-12-23',
+ added:[
+  'The website and Windows app now share the name J.A.R.V.I.S.',
+  'You can type “J.A.R.V.I.S., add task Read a chapter” or keep using “Jarvis”.'
+ ],
+ fixed:[
+  'J.A.R.V.I.S. reads its name aloud as one word. Your spoken wake phrase stays the same.'
+ ]
+},{
  version:'1.11.1',date:'2026-12-23',
  added:[
   'Find the version and update log in Settings or Quick actions.',
@@ -11,7 +20,7 @@ export const updates=[{
  ],
  fixed:[
   'Messages written while saving is off stay out of saved chats.',
-  'JARVIS tries to sync the latest owner edits before locking.',
+  'J.A.R.V.I.S. tries to sync the latest owner edits before locking.',
   'Leaving the sign-in page open during an update won’t skip this log.'
  ],
  improving:[

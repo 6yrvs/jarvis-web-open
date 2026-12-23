@@ -2,7 +2,7 @@
 (function (root) {
  'use strict';
  const privateText=/\b(?:gsk_|sk-|sk_|pk_|tvly-|ek-fish-)[\w.~+-]{8,}|\b(?:password|passcode|api key|security code|secret key|pin code|card number)\b/i;
- const normal=s=>s.trim().replace(/^(?:(?:hey |ok )?jarvis[, ]+|please )+/i,'');
+ const normal=s=>s.trim().replace(/^(?:(?:hey |ok )?(?:jarvis|j\.a\.r\.v\.i\.s\.?)[, ]+|please )+/i,'');
  const label=t=>t.name??t.text;
  function summary(tasks,extras=[]){
    const open=tasks.flatMap((item,i)=>item.done?[]:[(i+1)+'. '+label(item)]);
@@ -134,7 +134,7 @@
    return null;
  }
  function transcript(rows){
-   return rows.map(r=>'YOU\n'+r.question+'\n\nJARVIS\n'+r.answer).join('\n\n──────────\n\n')+'\n';
+   return rows.map(r=>'YOU\n'+r.question+'\n\nJ.A.R.V.I.S.\n'+r.answer).join('\n\n──────────\n\n')+'\n';
  }
  const day=Object.freeze({task,summary,maths,transcript,privateText,explain,previousResult});
  if(typeof module==='object'&&module.exports)module.exports=day;

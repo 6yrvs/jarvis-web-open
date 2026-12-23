@@ -20,7 +20,7 @@ async function valid(req,key,origin){
 async function service(req,env){
  const {origin,pathname}=new URL(req.url);
  const path=pathname.slice(5);
- if(req.method!=='POST'||req.headers.get('Origin')!==origin)return fail('Open JARVIS directly.',403);
+ if(req.method!=='POST'||req.headers.get('Origin')!==origin)return fail('Open J.A.R.V.I.S. directly.',403);
  if(path.startsWith('member/'))return members(path.slice(7),req,env);
  // Guest routes are independent of owner authentication, even if the browser has a cookie.
  if(path==='guest'){
@@ -42,15 +42,15 @@ async function service(req,env){
    if(req.headers.get('Content-Type')!=='application/json')return fail('Invalid request.',415);
    let pass;
    try{pass=JSON.parse(await (await read(req,2048)).text()).password}catch{}
-   if(typeof pass!=='string'||pass.length>256)return fail('Check your JARVIS password.',401);
+   if(typeof pass!=='string'||pass.length>256)return fail('Check your J.A.R.V.I.S. password.',401);
    const challenge=encoder.encode('Check JARVIS login');
    const signature=await subtle.sign('HMAC',await getKey(pass),challenge);
-   if(!await subtle.verify('HMAC',key,signature,challenge))return fail('Check your JARVIS password.',401);
+   if(!await subtle.verify('HMAC',key,signature,challenge))return fail('Check your J.A.R.V.I.S. password.',401);
    const token=(Date.now()+lifetime*1000)+'.'+b64(crypto.getRandomValues(new Uint8Array(16)));
    const tag=await subtle.sign('HMAC',key,encoder.encode(origin+'\n'+token));
    return json({html:DASHBOARD,mode:'owner',shared:available(req,env),voice:siteVoice(env),maxAge:lifetime},200,{'Set-Cookie':makeCookie(token+'.'+b64(tag))});
  }
- if(!await valid(req,key,origin))return fail('Unlock JARVIS again.',401,{'X-Jarvis-Locked':'1'});
+ if(!await valid(req,key,origin))return fail('Unlock J.A.R.V.I.S. again.',401,{'X-Jarvis-Locked':'1'});
  if(path==='session')return json({ok:true});
  if(path==='owner-sync')return ownerSync(req,env,origin);
  if(path==='usage')return sharedUsage(req,env);

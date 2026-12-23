@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#030910">
-<title>JARVIS · Personal AI Assistant</title>
+<title>J.A.R.V.I.S. · Personal AI Assistant</title>
 <link rel="icon" href="/logo.svg">
 <link rel="preload" as="font" type="font/ttf" crossorigin href="/type/manrope.ttf">
 <link rel="stylesheet" href="/screen.css">
@@ -36,9 +36,9 @@
 <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
 </defs></svg>
 <div id="sky" aria-hidden="true"></div>
-<section id="unlock" class="gate" aria-label="JARVIS login">
+<section id="unlock" class="gate" aria-label="J.A.R.V.I.S. login">
  <img src="/reactor.svg" alt="">
- <h1><img src="/title.svg" alt="JARVIS"></h1>
+ <h1><img src="/title.svg" alt="J.A.R.V.I.S."></h1>
  <div id="entry">
   <div id="welcomeGate" class="gateStack">
    <h2>Your personal AI assistant</h2>
@@ -59,21 +59,21 @@
    <label id="repeatField" hidden>Confirm password<input id="repeatPass" name="confirmation" type="password" autocomplete="new-password" disabled required maxlength="256" placeholder="Repeat your password"></label>
    <p id="accountHint">Your saved data stays in this browser.</p>
    <button type="submit" class="primary" id="memberSubmit">Sign in</button>
-   <div class="gateSwitch"><span id="switchNote">New to JARVIS?</span> <button type="button" id="switchMode">Create account</button></div>
+   <div class="gateSwitch"><span id="switchNote">New to J.A.R.V.I.S.?</span> <button type="button" id="switchMode">Create account</button></div>
   </form>
   <form id="ownerFields" class="gateStack" method="post" autocomplete="on" aria-labelledby="gateTitle" hidden>
    <input type="text" name="username" autocomplete="username" value="owner" hidden readonly>
-   <label>JARVIS password<input id="pass" type="password" name="password" autocomplete="current-password" required maxlength="256" placeholder="Enter your owner password"></label>
+   <label>J.A.R.V.I.S. password<input id="pass" type="password" name="password" autocomplete="current-password" required maxlength="256" placeholder="Enter your owner password"></label>
    <p class="note">Use your owner password on the web and linked Windows PCs. Saved chats and preferences sync when you sign in.</p>
-   <button class="primary" id="enter" type="submit">Unlock JARVIS</button>
+   <button class="primary" id="enter" type="submit">Unlock J.A.R.V.I.S.</button>
   </form>
   <div role="alert" id="problem"></div>
  </div>
  <a class="sourceLink" href="__SOURCE_URL__" target="_blank" rel="noopener noreferrer">Source code · AGPLv3</a>
- <noscript>Enable JavaScript to use JARVIS.</noscript>
+ <noscript>Enable JavaScript to use J.A.R.V.I.S.</noscript>
 </section>
-<aside aria-label="JARVIS">
-  <button id="brand" aria-label="Home" title="JARVIS home"><img src="/logo.svg" alt=""></button>
+<aside aria-label="J.A.R.V.I.S.">
+  <button id="brand" aria-label="Home" title="J.A.R.V.I.S. home"><img src="/logo.svg" alt=""></button>
   <nav aria-label="Main">
     <button id="home" aria-label="Home" aria-current="page" title="Home"><svg><use href="#i-home"/></svg></button>
     <button id="chats" aria-label="Conversation" title="Conversation"><svg><use href="#i-chat"/></svg></button>
@@ -89,7 +89,7 @@
 <main>
   <header class="top">
     <div id="network"><i></i><span>System online</span></div>
-    <button id="releaseBadge" data-panel="updates" title="What’s new in JARVIS Web" aria-label="What’s new in version __WEB_VERSION__">v__WEB_VERSION__</button>
+    <button id="releaseBadge" data-panel="updates" title="What’s new in J.A.R.V.I.S. Web" aria-label="What’s new in version __WEB_VERSION__">v__WEB_VERSION__</button>
     <button id="exitGuest" hidden title="End this guest session">Exit guest</button>
     <button id="timer" hidden title="Manage timer"></button>
     <div class="right">
@@ -102,7 +102,7 @@
   <div id="workspace">
     <div id="hero">
       <div class="identity">
-        <h1><img src="/title.svg" alt="JARVIS"></h1>
+        <h1><img src="/title.svg" alt="J.A.R.V.I.S."></h1>
         <p>Your personal AI assistant</p>
       </div>
       <div class="visual">
@@ -112,7 +112,7 @@
       <button id="state"><svg><use href="#i-voice"/></svg><span id="phase" aria-live="polite">Tap to speak</span></button>
     </div>
     <section id="thread" hidden aria-label="Conversation">
-      <header><div><img src="/logo.svg" alt=""><h2>JARVIS</h2></div><div class="threadTools"><button id="exportChat" class="soft" disabled>Save text</button><button id="new" class="soft"><svg><use href="#i-plus"/></svg>New chat</button></div></header>
+      <header><div><img src="/logo.svg" alt=""><h2>J.A.R.V.I.S.</h2></div><div class="threadTools"><button id="exportChat" class="soft" disabled>Save text</button><button id="new" class="soft"><svg><use href="#i-plus"/></svg>New chat</button></div></header>
       <div id="feed" role="log" aria-live="polite"></div>
       <button id="voiceState" hidden></button>
     </section>
@@ -127,7 +127,7 @@
       <form id="bar">
         <button type="button" id="mic" title="Dictate a message" aria-label="Dictate a message"><svg><use href="#i-mic"/></svg></button>
         <div class="split"></div>
-        <textarea id="query" rows="1" maxlength="4000" aria-label="Message JARVIS" placeholder="Ask me anything…" autocomplete="off"></textarea>
+        <textarea id="query" rows="1" maxlength="4000" aria-label="Message J.A.R.V.I.S." placeholder="Ask me anything…" autocomplete="off"></textarea>
         <input type="file" id="attachment" hidden accept=".txt,.md,.csv,.json,.js,.css,.html,.py">
         <button type="button" id="attach" aria-label="Attach a text file" title="Attach a text file"><svg><use href="#i-clip"/></svg></button>
         <button type="submit" id="send" aria-label="Send message" title="Send message"><svg><use href="#i-send"/></svg></button>
@@ -147,7 +147,7 @@
  </div>
 </section>
 <section id="preferences" data-title="Settings" hidden>
- <button type="button" class="row" id="updatesLink" data-panel="updates">What’s new <span>JARVIS Web v__WEB_VERSION__</span></button>
+ <button type="button" class="row" id="updatesLink" data-panel="updates">What’s new <span>J.A.R.V.I.S. Web v__WEB_VERSION__</span></button>
  <div class="row" id="accountRow" hidden>Signed in as <strong id="memberLabel"></strong></div>
  <label class="row">Display name<input id="alias" maxlength="18" placeholder="Your name"></label>
  <button class="row" data-panel="voices">Voice &amp; AI <span id="provider">Set up</span></button>
@@ -161,7 +161,7 @@
  <a class="sourceLink" href="__SOURCE_URL__" target="_blank" rel="noopener noreferrer">Source code · AGPLv3</a>
  <div id="ownerPanel" hidden><button type="button" class="row" id="syncOwner">Sync now <span id="ownerStatus" role="status"></span></button></div>
  <p class="note" id="profileHint">When enabled, your last 20 chats are kept in this browser. Clear them in Chat history.</p>
- <div class="buttons"><button id="signout" type="button">Lock JARVIS</button><button class="primary" data-close>Done</button></div>
+ <div class="buttons"><button id="signout" type="button">Lock J.A.R.V.I.S.</button><button class="primary" data-close>Done</button></div>
 </section>
 <section id="voices" data-title="Voice &amp; AI" hidden>
  <p class="note" id="voiceIntro">Groq handles chat and dictation. Fish Audio reads replies aloud. Tap the core for a hands-free conversation.</p>
@@ -237,20 +237,20 @@
 </section>
 <section id="search" data-title="Search web" hidden>
  <form id="lookup" class="inline"><input type="search" id="term" placeholder="Search a topic or news…" maxlength="320" aria-label="Search query" required><button class="primary">Search</button></form>
- <p class="note">Queries go to Wikipedia and Bing News. Choose a link or ask JARVIS to compare the sources. Type “Research” followed by a topic in chat to get a linked answer. The topic goes to both search services. Groq receives the question and extracts.</p>
+ <p class="note">Queries go to Wikipedia and Bing News. Choose a link or ask J.A.R.V.I.S. to compare the sources. Type “Research” followed by a topic in chat to get a linked answer. The topic goes to both search services. Groq receives the question and extracts.</p>
  <div id="results" aria-live="polite"></div>
 </section>
 <section id="coding" data-title="Write code" hidden>
  <form id="program">
  <label>Language<select id="language"><option>Auto-detect</option><option>Python</option><option>HTML, CSS and JavaScript</option><option>JavaScript</option><option>TypeScript</option><option>C#</option><option>C++</option><option>Lua</option><option>SQL</option></select></label>
  <label>What should the code do?<textarea required id="spec" rows="6" maxlength="3200" placeholder="Describe what you want to build or paste code to debug."></textarea></label>
- <div class="buttons"><button type="button" data-close>Cancel</button><button class="primary">Ask JARVIS</button></div>
+ <div class="buttons"><button type="button" data-close>Cancel</button><button class="primary">Ask J.A.R.V.I.S.</button></div>
  </form>
 </section>
 <section id="files" data-title="Create file" hidden>
  <form id="export">
  <label>File type<select id="format"><option value="docx">Word document (.docx)</option><option value="pptx">PowerPoint presentation (.pptx)</option><option value="xlsx">Excel spreadsheet (.xlsx)</option></select></label>
- <label>Source<select id="source"><option value="own">Use my text</option><option value="ai">Draft with JARVIS</option></select></label>
+ <label>Source<select id="source"><option value="own">Use my text</option><option value="ai">Draft with J.A.R.V.I.S.</option></select></label>
  <label id="titleRow">Title<input id="fileName" maxlength="100" placeholder="Untitled"></label>
  <label><span id="briefLabel">Content</span><textarea id="brief" required rows="6" maxlength="6000"></textarea></label>
  <p class="note" id="fileHelp"></p>

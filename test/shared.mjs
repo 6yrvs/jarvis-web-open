@@ -213,3 +213,11 @@ test('Owner sync isolates access, encrypts saved chats and merges concurrent cha
  a.close();await assert.rejects(a.pull());
  assert.equal((await post({...env,JARVIS_ACCOUNTS:null},'owner-sync',{},headers)).status,503);
 });
+test('Shared voice receives the name as a spoken word',async t=>{
+ const env=setup();
+ let spoken='';
+ t.mock.method(globalThis,'fetch',async(url,init)=>{spoken=JSON.parse(init.body).text;return mp3()});
+ const response=await post(env,'guest/speak',{text:'Hello from J.A.R.V.I.S. Web'},enabled);
+ assert.equal(response.status,200);
+ assert.equal(spoken,'Hello from Jarvis Web');
+});

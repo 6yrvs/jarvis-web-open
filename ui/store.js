@@ -47,7 +47,7 @@ export async function unlock(pass,profile,storageID=ownerID){
    const step=queue.then(async()=>{
      const boxed=await seal(key,k,snapshot);
      const curr=JSON.parse(localStorage.getItem(storageID));
-     if(curr?.salt!==header.salt)throw Error('Profile changed. Reload JARVIS.');
+     if(curr?.salt!==header.salt)throw Error('Profile changed. Reload J.A.R.V.I.S.');
      curr.parts[k]=boxed;
      localStorage.setItem(storageID,JSON.stringify(curr));
      data[k]=snapshot;

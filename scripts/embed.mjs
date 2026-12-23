@@ -23,7 +23,7 @@ function release({version,date,...sections},index){
  if(!content)throw Error('Add release notes before publishing.');
  const stamp='<time datetime="'+date+'">'+label+'</time>';
  if(index)return '<details class="pastRelease"><summary>v'+version+' · '+stamp+'</summary>'+content+'</details>';
- return `<div class="releaseIntro"><p>JARVIS WEB</p><div><strong>v${version}</strong><span>Current</span></div>${stamp}</div>${content}`;
+ return `<div class="releaseIntro"><p>J.A.R.V.I.S. WEB</p><div><strong>v${version}</strong><span>Current</span></div>${stamp}</div>${content}`;
 }
 
 // Only non-secret hosting defaults belong here. A normal build has neither.

@@ -14,7 +14,7 @@ const formats={
   pptx:{
     name:'PowerPoint presentation',
     schema:object({title:str,subtitle:str,slides:array(object({title:str,points:array(str),notes:str}))}),
-    instruction:'Produce an editable presentation. JARVIS automatically creates slide 1 from title and subtitle. For N total slides provide exactly N minus one content slides in slides. Default to 5 content slides. Use 1 to 24 content slides. Keep the cover title under 65 characters, subtitle under 130. Give each slide a distinct takeaway title under 65 characters and 2 to 4 clear points under 105 characters each. Put additional detail and a concrete example in the speaker notes. No bullet prefixes or slide numbers. Start with the substance, finish with the conclusion.'
+    instruction:'Produce an editable presentation. J.A.R.V.I.S. automatically creates slide 1 from title and subtitle. For N total slides provide exactly N minus one content slides in slides. Default to 5 content slides. Use 1 to 24 content slides. Keep the cover title under 65 characters, subtitle under 130. Give each slide a distinct takeaway title under 65 characters and 2 to 4 clear points under 105 characters each. Put additional detail and a concrete example in the speaker notes. No bullet prefixes or slide numbers. Start with the substance, finish with the conclusion.'
   },
   xlsx:{
     name:'Excel spreadsheet',
@@ -253,6 +253,6 @@ function render(ext,input){
 function suggestedName(title,ext){
   formatFor(ext);
   const stem=title.replace(/[<>:"/\\|?*.\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g,' ').replace(/\s+/g,' ').slice(0,90).toWellFormed().trim();
-  return (stem&&!/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(stem)?stem:'JARVIS file')+'.'+ext;
+  return (stem&&!/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(stem)?stem:'J.A.R.V.I.S. file')+'.'+ext;
 }
 export {formatFor,clean,render,suggestedName};
