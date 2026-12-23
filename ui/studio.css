@@ -1,0 +1,23 @@
+#studio{--ice:var(--accent,#7debf5);padding:3px 0 10px;text-align:left;min-width:0;line-height:1.48;color:#e1f0fc}
+#studio :is(p,h3){max-width:100%;margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+#studio h3{font-size:1.09rem;font-weight:600}
+#studio .stSpace{display:grid;grid-template-columns:minmax(0,1fr);gap:13px}
+#studio :is(.stNav,.stLine){display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+#studio .stNav{padding:0 0 13px;margin:0 0 15px;border-bottom:1px solid #183246}
+#studio :is(.stButton,.stGo),#studio input[type=file]::file-selector-button{width:auto;height:auto;font:inherit;font-size:.86rem;line-height:1.25;padding:10px 12px;cursor:pointer;justify-self:start;border:1px solid #264759;border-radius:11px;background:#0e2130;color:#d2e7f4;display:inline-flex;align-items:center;min-height:36px}
+#studio .stNav button{padding:8px 10px;font-size:.81rem;min-height:34px}
+#studio button[aria-current],#studio button:hover{border-color:var(--ice);color:var(--ice);background:#112c3b}
+#studio .stGo{color:#052333;background:var(--ice);font-weight:650}
+#studio button:disabled{opacity:.45;cursor:default}
+#studio .stField,#studio .stToggle{display:grid;gap:7px;text-align:left;font-size:.93rem;color:#bdd5e4}
+#studio .stToggle{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#studio input[type=checkbox]{appearance:auto;width:18px;height:18px;accent-color:var(--ice)}
+#studio :is(input:not([type=checkbox]),textarea,select){position:static;width:100%;height:auto;min-height:42px;min-width:0;max-width:100%;padding:10px 12px;border:1px solid #254558;border-radius:11px;font:inherit;font-size:.95rem;background:#081521;color:#ecf7fd;resize:vertical;line-height:1.5}
+#studio :focus-visible{outline:2px solid var(--ice);outline-offset:2px}
+#studio input[type=file]{font-size:.84rem;padding:7px}
+#studio input[type=file]::file-selector-button{margin-right:10px}
+#studio .stCard{padding:14px 16px;line-height:1.58;white-space:pre-wrap;border:1px solid #244155;background:linear-gradient(120deg,#0d2433,#0a1725);border-radius:14px;overflow-wrap:anywhere}
+#studio .stNote{font-size:.86rem;line-height:1.55;color:#9ebacc}
+#studio .stCard .stNote{margin-top:5px}
+#studio .stStatus{font-size:.89rem;color:var(--ice);margin:0 0 12px}
+#studio .stStatus:empty,#studio [hidden]{display:none!important}

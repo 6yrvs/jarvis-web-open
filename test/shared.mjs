@@ -221,3 +221,71 @@ test('Shared voice receives the name as a spoken word',async t=>{
  assert.equal(response.status,200);
  assert.equal(spoken,'Hello from Jarvis Web');
 });
+
+test('Preferences learn only when enabled and recall is bounded to saved, relevant, non-sensitive conversations',async()=>{
+ const {read,learn,context}=(await import('../public/insight.js'),globalThis.jarvisInsight);
+ const prefs=read('');
+ assert.equal(learn(prefs,'I prefer short answers'),false);
+ prefs.learn=true;assert.equal(learn(prefs,'I prefer short answers'),true);
+ assert.equal(prefs.style,'Concise');
+ assert.equal(learn(prefs,'I do not want detailed answers'),false);
+ const q='How do supplier contracts affect revenue?';
+ const chat={id:'another',rows:[{question:'Explain supplier revenue',answer:'Prior context.'}]};
+ const sensitive={id:'secret',rows:[{question:'Supplier contracts revenue',answer:'My password is private'}]};
+ const hidden={id:'current',rows:[{question:'Supplier contracts revenue rates',answer:'Current thread'}]};
+ const chats=[hidden,chat,sensitive];
+ assert.equal(context(prefs,q,chats,'current',true).previous,undefined);
+ prefs.recall=true;
+ assert.equal(context(prefs,q,chats,'current',false).previous,undefined);
+ assert.equal(context(prefs,'Give me some music',chats,'current',true).previous,undefined);
+ assert.equal(context(prefs,q,chats,'current',true).previous.answer,'Prior context.');
+ assert.equal(read(JSON.stringify({brief:'My password'})).brief,'');
+});
+test('Interrupting needs sustained input above the normal listening threshold',async()=>{
+ const voice=globalThis.jarvis;
+ const monitor=voice.detector(true),normal=voice.detector();
+ for(let i=0;i<8;i++){normal(.025,i*32);assert(!monitor(.025,i*32).heard)}
+ assert(normal(.025,300).heard);assert(!monitor(.1,400).heard);
+ for(let i=0;i<7;i++)monitor(.07,500+i*32);
+ assert(monitor(0,800).heard);assert(monitor(0,1700).complete);
+});
+test('Speech failure falls back to a local voice only, in order, with no extra provider calls after switching',async()=>{
+ const voice=globalThis.jarvis;
+ const old=globalThis.speechSynthesis,ctor=globalThis.SpeechSynthesisUtterance;
+ let calls=0,notify=0;const spoken=[];
+ try{
+   globalThis.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};
+   globalThis.speechSynthesis={
+    getVoices:()=>[{localService:false,lang:'en-GB'},{localService:true,lang:'en-US'}],
+    speak(item){assert(item.voice.localService);spoken.push(item.text);queueMicrotask(()=>item.onend())},cancel(){}
+   };
+   const n=voice.narration({fallback:true,synthesize:async()=>{calls++;throw Error('offline')},onbackup:()=>notify++});
+   n.write('Hello from J.A.R.V.I.S. now. Next sentence. Last sentence.');
+   assert(await n.finish());
+   assert.equal(notify,1);assert(calls<=2);
+   assert.match(spoken.join(' '),/Hello from Jarvis now\. Next sentence\. Last sentence\./);
+   let stop=0;globalThis.speechSynthesis.speak=()=>{};globalThis.speechSynthesis.cancel=()=>stop++;
+   const other=voice.narration({fallback:true,deviceOnly:true});
+   other.write('Cancel this. ');const done=other.finish();await new Promise(r=>setImmediate(r));
+   other.cancel();assert.equal(await done,false);assert.equal(stop,1);
+   globalThis.speechSynthesis.getVoices=()=>[{localService:false,lang:'en-GB'}];assert.equal(voice.hasLocalVoice(),false);
+ }finally{globalThis.speechSynthesis=old;globalThis.SpeechSynthesisUtterance=ctor}
+});
+
+test('Guest study generation uses the capped, structured request and research omits personal preferences',async t=>{
+ const env=setup(),bodies=[],seen=[],fake=provider(env,seen);
+ t.mock.method(globalThis,'fetch',async(url,init)=>{bodies.push(JSON.parse(init.body));return fake(url,init)});
+ const response=await post(env,'guest/create',{kind:'study',prompt:'Revision about revenue'},enabled);
+ assert.equal(response.status,200);
+ const schema=bodies[0].response_format.json_schema;
+ assert(schema.strict);assert.deepEqual(schema.schema.required,['topic','notes','cards','exam']);
+ const personal={style:'Detailed',brief:'Personal sample'};
+ for(const research of [false,true]){
+   const r=await post(env,'guest/chat',{...prompt,personal,deep:research,research},enabled);
+   assert.equal(r.status,200);await r.text();
+   const system=bodies.at(-1).messages[0].content;
+   assert.equal(system.includes('Personal sample'),!research);
+   if(research)assert.match(system,/two different sites/);
+ }
+ assert.equal(seen.length,3);
+});

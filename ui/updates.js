@@ -1,6 +1,19 @@
 // Put the newest web release first. Only include changes that have been verified.
 // Older entries remain accessible from the same update log.
 export const updates=[{
+ version:'1.12.0',date:'2026-12-23',
+ added:[
+  'Personalisation can learn your preferred reply style and recall a relevant saved chat when you opt in.',
+  'Study a topic with flashcards and a self-marked quiz. Repeat only the questions you missed.',
+  'Deep research compares multiple sources and includes numbered references.',
+  'Edit Word and PowerPoint text on this device and save a new copy.',
+  'Enable Interrupt by speaking for hands-free conversations. A local voice can take over if Fish Audio fails.',
+  'Health check shows recent issues and suggests fixes without sending an error report.'
+ ],
+ improving:[
+  'Document tools load on demand. Idle audio is released automatically.'
+ ]
+},{
  version:'1.11.2',date:'2026-12-23',
  added:[
   'The website and Windows app now share the name J.A.R.V.I.S.',

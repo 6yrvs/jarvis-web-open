@@ -150,10 +150,14 @@
  <button type="button" class="row" id="updatesLink" data-panel="updates">What’s new <span>J.A.R.V.I.S. Web v__WEB_VERSION__</span></button>
  <div class="row" id="accountRow" hidden>Signed in as <strong id="memberLabel"></strong></div>
  <label class="row">Display name<input id="alias" maxlength="18" placeholder="Your name"></label>
+ <button class="row" type="button" data-studio="personal">Personalisation <span>Style and memory</span></button>
+ <button class="row" type="button" id="healthLink" data-studio="health">Health check</button>
  <button class="row" data-panel="voices">Voice &amp; AI <span id="provider">Set up</span></button>
  <label class="row">Answer style<select id="answerMode" aria-label="Answer style"><option value="auto">Automatic</option><option value="quick">Quick</option><option value="careful">Careful</option><option value="study">Study</option></select></label>
  <p class="note" id="modeTip"></p>
  <label class="row">Voice replies<input type="checkbox" role="switch" id="speech"></label>
+ <label class="row">Interrupt by speaking<input type="checkbox" role="switch" id="interrupt"></label>
+ <p class="note">While in a hands-free call, keep the mic on during replies. Speaking stops the reply and sends the clip to Groq. Headphones help avoid echo. If Fish Audio fails, J.A.R.V.I.S. tries an installed device voice.</p>
  <label class="row">Voice volume<input id="volume" type="range" min="0" max="100"></label>
  <label class="row">Core motion<input type="checkbox" role="switch" id="motion"></label>
  <label class="row">24-hour clock<input type="checkbox" role="switch" id="hour"></label>
@@ -210,12 +214,17 @@
  <div id="previous" class="list"></div>
  <div class="buttons"><button id="erase">Clear history</button><button class="primary" id="fresh">New chat</button></div>
 </section>
+<section id="studio" data-title="Assistant tools" hidden></section>
 <section id="library" data-title="Tools" hidden>
  <nav class="toolmenu">
  <button data-panel="search"><svg><use href="#i-web"/></svg>Search web</button>
  <button data-panel="files"><svg><use href="#i-doc"/></svg>Create file</button>
  <button data-panel="coding"><svg><use href="#i-code"/></svg>Write code</button>
  <button data-panel="tasks"><svg><use href="#i-tasks"/></svg>My tasks</button>
+ <button data-studio="study"><svg><use href="#i-doc"/></svg>Study mode</button>
+ <button data-studio="research"><svg><use href="#i-web"/></svg>Deep research</button>
+ <button data-studio="edit"><svg><use href="#i-doc"/></svg>Edit file</button>
+ <button data-studio="personal"><svg><use href="#i-gear"/></svg>Personalisation</button>
  <button data-panel="focus"><svg><use href="#i-time"/></svg>Focus timer</button>
  <button data-panel="voices"><svg><use href="#i-mic"/></svg>Voice &amp; AI</button>
  </nav>
@@ -248,6 +257,7 @@
  </form>
 </section>
 <section id="files" data-title="Create file" hidden>
+ <button class="row" type="button" data-studio="edit">Edit an existing file <span>Word or PowerPoint</span></button>
  <form id="export">
  <label>File type<select id="format"><option value="docx">Word document (.docx)</option><option value="pptx">PowerPoint presentation (.pptx)</option><option value="xlsx">Excel spreadsheet (.xlsx)</option></select></label>
  <label>Source<select id="source"><option value="own">Use my text</option><option value="ai">Draft with J.A.R.V.I.S.</option></select></label>

@@ -174,21 +174,67 @@
       src.start();animate();
     });
   }
+  // Never send a failed Fish request to a second online voice.
+  function localVoice(){
+    try{
+      const list=globalThis.speechSynthesis?.getVoices().filter(v=>v.localService===true)||[];
+      return list.find(v=>/^en[-_]GB$/i.test(v.lang))||list.find(v=>/^en/i.test(v.lang))||list[0];
+    }catch{return null}
+  }
+  const hasLocalVoice=()=>!!localVoice();
+  async function deviceSpeech(text,signal){
+    const api=globalThis.speechSynthesis;
+    if(!api||!globalThis.SpeechSynthesisUtterance)throw Error('No device speech engine.');
+    if(!localVoice())await new Promise(resolve=>{
+      const timer=setTimeout(done,900);
+      function done(){clearTimeout(timer);api.removeEventListener?.('voiceschanged',done);signal.removeEventListener('abort',done);resolve()}
+      api.addEventListener?.('voiceschanged',done);signal.addEventListener('abort',done,{once:true});
+    });
+    signal.throwIfAborted();
+    const voice=localVoice();if(!voice)throw Error('No local speech voice installed.');
+    return new Promise((resolve,reject)=>{
+      const item=new SpeechSynthesisUtterance(text.replace(/\bj\.a\.r\.v\.i\.s\./gi,'Jarvis'));
+      item.voice=voice;item.lang=voice.lang;item.volume=volume??.86;
+      const timer=setTimeout(()=>{complete(Error('Voice timed out.'));api.cancel()},75000);
+      function complete(err){
+        clearTimeout(timer);item.onend=item.onerror=null;
+        signal.removeEventListener('abort',stop);
+        if(err)reject(err);else resolve();
+      }
+      function stop(){complete();api.cancel()}
+      signal.addEventListener('abort',stop,{once:true});
+      item.onend=()=>complete();item.onerror=()=>complete(Error('Local playback unavailable.'));
+      try{api.speak(item)}catch(e){complete(e)}
+    });
+  }
+
   // Overlap synthesis of the next phrase with playback. The chain fixes playback order.
-  function narration({synthesize=synth,playback=play,level=()=>{},state=()=>{},onerror=()=>{}}={}){
+  function narration({fallback=false,deviceOnly=false,onbackup=()=>{},synthesize=synth,playback=play,level=()=>{},state=()=>{},onerror=()=>{}}={}){
     const ac=new AbortController(),{signal}=ac;
+    let usingDevice=deviceOnly,announced=false;
     let chain=Promise.resolve(),err=null,last=null;
     function cancel(){ac.abort();state(false);level(0)}
     function push(phrase){
       if(signal.aborted)return;
-      const start=()=>signal.aborted?null:Promise.resolve().then(()=>signal.aborted?null:synthesize(phrase,signal)).catch(error=>({error}));
+      const start=()=>signal.aborted?null:Promise.resolve().then(()=>signal.aborted?null:usingDevice?{local:true}:synthesize(phrase,signal)).catch(error=>({error}));
       const ready=last?last.then(start):start();
       // Start at most one request ahead of the currently playing phrase.
       last=chain;
       chain=chain.then(async()=>{
         const clip=await ready;
         if(signal.aborted||!clip)return;
-        if(clip.error)throw clip.error;
+        if(clip.error||usingDevice){
+          if(!fallback)throw clip.error||Error('Voice unavailable.');
+          usingDevice=true;
+          state(true);
+          try{
+            const speech=deviceSpeech(phrase,signal);
+            if(!announced&&hasLocalVoice()){announced=true;onbackup()}
+            await speech;
+          }catch(e){throw clip.error||e}
+          if(!signal.aborted)state(false);
+          return;
+        }
         state(true);
         await playback(clip,signal,level);
         if(!signal.aborted)state(false);
@@ -201,19 +247,19 @@
     return {write:text=>split(text),cancel,get error(){return err},
       async finish(){split('',true);await chain;return !err&&!signal.aborted}};
   }
-  function detector(){
+  function detector(interrupting=false){
     let first=0,last=0,ticks=0,heard=false;
     return (value,time)=>{
-      if(value>.014){
+      if(value>(interrupting ? .04 : .014)){
         if(!ticks||time-last>240){first=time;ticks=0}
         last=time;ticks++;
-        if(ticks>=4&&last-first>=95)heard=true;
+        if(ticks>=(interrupting?6:4)&&last-first>=(interrupting?150:95))heard=true;
       }
       return {heard,complete:heard&&time-last>=800};
     };
   }
   const meters=new WeakMap();
-  function capture(signal,level,started){
+  function capture(signal,level,started,interrupt){
     const ctx=unlock();
     let manual=()=>{};
     async function record(){
@@ -236,7 +282,7 @@
         silent=ctx.createGain();silent.gain.value=0;meter.connect(silent);silent.connect(ctx.destination);
         const values=new Float32Array(meter.fftSize||0);
         recorder=new MediaRecorder(stream,{mimeType:mime,audioBitsPerSecond:64000});
-        const chunks=[],detect=detector(),begin=performance.now();
+        const chunks=[],detect=detector(!!interrupt),begin=performance.now();
         let heard=false,ending=false,reason='';
         return await new Promise((resolve,reject)=>{
           function stop(why){
@@ -258,7 +304,9 @@
           function measure(power,clock){
             if(ending)return;
             const now=performance.now(),result=detect(power,clock);
-            level(Math.min(1,power*7));heard=result.heard;
+            level(Math.min(1,power*7));
+            if(interrupt&&!heard&&result.heard)interrupt();
+            heard=result.heard;
             if(result.complete||now-begin>60000)stop('complete');
             else if(!heard&&now-begin>22000)stop('idle');
           }
@@ -276,5 +324,9 @@
     }
     return {result:record(),submit:()=>manual()};
   }
-  globalThis.jarvis={api,stream,turns,phrases,narration,unlock,setVolume,play,detector,capture};
+  function releaseAudio(){
+    const old=context;context=null;gain=null;
+    if(old&&old.state!=='closed')old.close?.().catch(()=>{});
+  }
+  globalThis.jarvis={releaseAudio,hasLocalVoice,api,stream,turns,phrases,narration,unlock,setVolume,play,detector,capture};
 })();

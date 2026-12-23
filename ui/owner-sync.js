@@ -13,6 +13,16 @@ function preferences(raw={}){
  const out={};
  if(typeof raw.name==='string'&&!privateText.test(raw.name))out.name=raw.name.trim().slice(0,18);
  for(const k of ['hour','speech','motion','saveHistory'])if(typeof raw[k]==='boolean')out[k]=raw[k];
+ if(typeof raw.coach==='string'&&raw.coach.length<=1400&&!privateText.test(raw.coach)){
+   try{
+     const value=JSON.parse(raw.coach);
+     if(value&&typeof value==='object'&&!Array.isArray(value)){
+       const {learn,style,recall,brief}=value;
+       if(typeof learn==='boolean'&&typeof recall==='boolean'&&['Balanced','Concise','Detailed','Plain English','Step by step'].includes(style)
+           &&typeof brief==='string'&&brief.length<=320)out.coach=JSON.stringify({learn,style,recall,brief});
+     }
+   }catch{}
+ }
  if(Number.isFinite(raw.volume))out.volume=Math.max(0,Math.min(100,Math.round(raw.volume)));
  return out;
 }
