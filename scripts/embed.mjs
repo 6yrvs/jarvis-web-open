@@ -2,6 +2,30 @@ import {readFileSync,writeFileSync,cpSync,rmSync,mkdirSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {formatFor} from '../ui/office.js';
 
+import {updates} from '../ui/updates.js';
+const kinds=[
+ ['added','Added','M5 12h14M12 5v14'],
+ ['removed','Removed','M5 12h14'],
+ ['fixed','Fixed','m5 12 4 4L19 6'],
+ ['improving','Being improved','M4 15l6-6 4 4 6-6m-6 0h6v6']
+];
+const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+function release({version,date,...sections},index){
+ if(!/^\d+\.\d+\.\d+$/.test(version)||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('Check update log version and date.');
+ const day=new Date(date+'T00:00:00Z');
+ if(day.toISOString().slice(0,10)!==date||index&&date>updates[index-1].date)throw Error('Check release dates.');
+ const label=day.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+ const content=kinds.filter(([k])=>sections[k]?.length).map(([k,title,icon])=>`
+   <div class="change ${k}">
+    <h3><span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="${icon}"/></svg></span>${title}</h3>
+    <ul>${sections[k].map(line=>'<li>'+escape(line)+'</li>').join('')}</ul>
+   </div>`).join('');
+ if(!content)throw Error('Add release notes before publishing.');
+ const stamp='<time datetime="'+date+'">'+label+'</time>';
+ if(index)return '<details class="pastRelease"><summary>v'+version+' · '+stamp+'</summary>'+content+'</details>';
+ return `<div class="releaseIntro"><p>JARVIS WEB</p><div><strong>v${version}</strong><span>Current</span></div>${stamp}</div>${content}`;
+}
+
 // Only non-secret hosting defaults belong here. A normal build has neither.
 export function build({origin='',voiceId=''}={}){
   const specs=Object.fromEntries(['docx','pptx','xlsx'].map(k=>[k,formatFor(k)]));
@@ -12,7 +36,11 @@ export function build({origin='',voiceId=''}={}){
   // This URL is visible in the deployed UI. Never supply an access token here.
   const sourceRepo=new URL(process.env.JARVIS_SOURCE_URL||'https://github.com/6yrvs/jarvis-web-open');
   if(sourceRepo.protocol!=='https:'||sourceRepo.username||sourceRepo.password||sourceRepo.search||sourceRepo.hash)throw Error('Use a public HTTPS source URL without credentials, query or fragment.');
-  const page=readFileSync('ui/index.html','utf8').replaceAll('__SOURCE_URL__',()=>sourceRepo.href.replaceAll('&','&amp;').replaceAll('"','&quot;'));
+  if(!updates.length||new Set(updates.map(u=>u.version)).size!==updates.length)throw Error('Each release needs a unique version.');
+  const notes=updates.map(release).join('');
+  const page=readFileSync('ui/index.html','utf8')
+    .replace('__RELEASE_NOTES__',()=>notes).replaceAll('__WEB_VERSION__',updates[0].version)
+    .replaceAll('__SOURCE_URL__',()=>sourceRepo.href.replaceAll('&','&amp;').replaceAll('"','&quot;'));
   writeFileSync('public/license.txt',readFileSync('LICENSE'));
   const dashboard=page.slice(page.indexOf('<aside'),page.indexOf('</body>'));
   if(!dashboard.includes('id="core"')||!dashboard.includes('id="panel"'))throw Error('Check dashboard template');

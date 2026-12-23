@@ -43,7 +43,7 @@ async function gate(){
  const action=id=>field(id).onclick();
  const fill=(pw=password)=>{field('memberName').value=username;field('memberPass').value=pw;field('repeatPass').value=pw};
  const send=()=>field('memberFields').onsubmit(submit);
- return {field,action,fill,send,shown:()=>markup.includes('id="core"')};
+ return {field,action,fill,send,shown:()=>markup.includes('id="core"')&&markup.includes('id="updates"')};
 }
 test('Sign-up form and separate sign-in forms, guest access, private saved tasks and local sign-out',async()=>{
  let ui=await gate();
@@ -68,9 +68,22 @@ test('Sign-up form and separate sign-in forms, guest access, private saved tasks
  assert.equal(ui.field('ownerFields').hidden,true);
  await ui.action('asGuest');assert.equal(window.jarvisVault.guest,true);
  assert.equal(window.jarvisVault.read('tasks'),undefined);await window.jarvisVault.lock();
- ui=await gate();ui.action('chooseOwner');ui.field('pass').value=env.JARVIS_PASSWORD;
+ ui=await gate();ui.action('chooseOwner');ui.field('pass').value=crypto.randomUUID();
+ await ui.field('ownerFields').onsubmit(submit);assert.equal(ui.shown(),false);
+ assert.equal(ui.field('pass').value,'');assert.match(ui.field('problem').textContent,/password/);
+ ui.field('pass').value=env.JARVIS_PASSWORD;
  await ui.field('ownerFields').onsubmit(submit);assert.ok(ui.shown());
  assert.equal(window.jarvisVault.storageID,'jarvis.profile.v1');
+ let finalWrite=false;
+ window.jarvisVault.flushOwner=async()=>{await window.jarvisVault.save('prefs',{name:'Taylor'});finalWrite=true};
  assert.equal(window.jarvisVault.read('tasks'),undefined);
  await window.jarvisVault.lock();
+ assert.equal(finalWrite,true);
+ ui=await gate();ui.action('chooseOwner');ui.field('pass').value=env.JARVIS_PASSWORD;
+ await ui.field('ownerFields').onsubmit(submit);
+ assert.equal(window.jarvisVault.read('prefs').name,'Taylor');
+ await window.jarvisVault.lock();
+ assert.equal(env.JARVIS_ACCOUNTS.prepare('SELECT count(*) AS n FROM member_sessions').first().n,0);
+ env.JARVIS_ACCOUNTS.prepare('DELETE FROM members WHERE username=?').bind(username.toLowerCase()).run();
+ assert.equal(env.JARVIS_ACCOUNTS.prepare('SELECT count(*) AS n FROM members').first().n,0);
 });

@@ -9,7 +9,7 @@ const {html}=await (await app.fetch(new Request(origin+'/api/guest',{method:'POS
 const event={preventDefault(){}};
 const later=()=>new Promise(r=>setImmediate(r));
 
-async function dashboard(ownerSync){
+async function dashboard(ownerSync,memberId='',releasePrefs){
  const listeners={},saved=new Map(),calls=[],downloads=[];
  class Node {
   constructor(tag){this.tag=tag;this.value='';this.style={};this.dataset={};this.children=[];this.text='';this.html='';this.events={};this.innerHTML='';this.scrollTop=0;this.hidden=false;
@@ -51,7 +51,7 @@ async function dashboard(ownerSync){
  const env=vm.createContext({document,console,crypto,AbortController,Blob,URL:class extends URL{static createObjectURL(b){env.result=b;return 'blob:test'}static revokeObjectURL(){}},setTimeout(){},clearTimeout(){},setInterval(){},clearInterval(){},matchMedia:()=>({matches:false}),navigator:{onLine:true},innerWidth:1300,addEventListener:(k,f)=>listeners[k]=f,confirm:()=>true,
   orbit:{motion(){},show(){},active(){},level(){}},
   jarvis:{async api(k){calls.push(k);return {groq:true,fish:false}},setVolume(){},turns:()=>[],async stream(data,s,write){calls.push('stream');write('AI response')}},
-  jarvisFormat:(el,t)=>{el.textContent=t},jarvisVault:{guest:!ownerSync,ownerSync,read:(k,d)=>d,async save(k,v){saved.set(k,structuredClone(v))}}});
+  jarvisFormat:(el,t)=>{el.textContent=t},jarvisVault:{guest:!ownerSync&&!memberId,ownerSync,memberId,read:(k,d)=>k==='releasePrefs'&&releasePrefs?releasePrefs:d,async save(k,v){saved.set(k,structuredClone(v))}}});
  env.window=env;
  for(const name of ['day.js','console.js'])vm.runInContext(src(name),env,{filename:name});
  await later();
@@ -198,4 +198,58 @@ test('Owner settings and chats appear together. Private turns stay out of later 
  assert.equal(saved.get('prefs').name,'Alex');
  $('erase').click();await $('syncOwner').click();
  assert.equal(input.at(-1).removed[0],chats[0].id);
+});
+test('Member saving only persists turns made while saving was on, including after reopening history',async()=>{
+ const {$,submit,saved}=await dashboard(null,'test-member');
+ const saving=on=>{$('saveHistory').checked=on;$('saveHistory').onchange()};
+ await submit('session only one');
+ saving(true);await submit('save this one');
+ assert.deepEqual(saved.get('history')[0].rows.map(r=>r.question),['save this one']);
+ saving(false);await submit('session only two');
+ assert.equal(saved.get('history').length,1);
+ saving(true);await submit('save this too');
+ assert.deepEqual(saved.get('history')[0].rows.map(r=>r.question),['save this one','save this too']);
+ $('new').click();saving(false);await submit('unsaved conversation');
+ $('new').click();saving(true);await submit('new saved chat');
+ assert.equal(saved.get('history').length,2);
+ assert.ok(!JSON.stringify(saved.get('history')).includes('unsaved'));
+});
+test('Locking immediately after an owner edit flushes the last change first',async()=>{
+ const changes=[];
+ const {$,env}=await dashboard({exchange:async x=>{changes.push(x.prefs.name);return x},close(){}});
+ env.jarvisVault.lock=async()=>{await env.jarvisVault.flushOwner();changes.push('locked')};
+ $('alias').value='Taylor';$('alias').onchange();await $('signout').click();
+ assert.deepEqual(changes.slice(-2),['Taylor','locked']);
+});
+test('The update log opens for each role with matching version and date, and can be reopened',async()=>{
+ const {updates}=await import('../public/updates.js');
+ const {version,date}=updates[0];
+ assert.ok(html.includes('datetime="'+date+'"'));
+ assert.ok(html.includes('JARVIS Web v'+version));
+ assert.doesNotMatch(html,/__WEB_VERSION__|__RELEASE_NOTES__/);
+ for(const group of ['Added','Removed','Fixed','Being improved'])assert.ok(html.includes(group+'</h3>'));
+ const owner={exchange:async x=>x,close(){}};
+ for(const role of ['guest','member','owner']){
+   const {$,env,saved}=await dashboard(role==='owner'?owner:null,role==='member'?'demo':'');
+   env.jarvisVault.showUpdates();
+   assert.equal($('updates').hidden,false);assert.equal($('panel').open,true);
+   assert.equal($('updates').dataset.version,version);
+   assert.equal($('releaseChoice').hidden,role==='guest');
+   assert.equal($('panelTitle').textContent,'What’s new');
+   $('onlyNew').checked=true;$('onlyNew').onchange();
+   assert.equal(saved.has('releasePrefs'),role!=='guest');
+   $('releaseDone').click();assert.equal($('panel').open,false);
+   $('settings').click();$('updatesLink').click();assert.equal($('updates').hidden,false);
+   $('close').click();$('quick').click();$('actionQuery').value='changelog';$('actionQuery').oninput();
+   $('actionResults').children[0].click();assert.equal($('updates').hidden,false);
+ }
+});
+test('Only show new versions hides a repeat and opens the next update',async()=>{
+ const {updates}=await import('../public/updates.js');
+ for(const version of [updates[0].version,'0.0.1']){
+   const {$,env,saved}=await dashboard(null,'test-member',{onlyNew:true,version});
+   env.jarvisVault.showUpdates();
+   assert.equal(!!$('panel').open,version!==updates[0].version);
+   if($('panel').open)assert.equal(saved.get('releasePrefs').version,updates[0].version);
+ }
 });

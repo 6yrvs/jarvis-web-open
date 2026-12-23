@@ -118,6 +118,13 @@ async function start(mode){
      if(!opened)return;
      opened=false;document.body.classList.add('locked');
      document.querySelector('dialog[open]')?.close();
+     // Hide private content immediately. Give queued edits a short chance
+     // to finish before clearing the key and revoking this owner session.
+     if(send&&window.jarvisVault.flushOwner){
+       let timer;
+       try{await Promise.race([window.jarvisVault.flushOwner(),new Promise(resolve=>{timer=setTimeout(resolve,1800)})])}
+       catch{}finally{clearTimeout(timer)}
+     }
      dispatchEvent(new Event('jarvis-lock'));
      if(send)channel?.postMessage('lock');
      channel?.close();
@@ -136,6 +143,7 @@ async function start(mode){
    await Promise.all([import('./engine.js'),import('./format.js'),import('./orbit.js'),import('./day.js')]);
    await import('./console.js');
    opened=true;
+   window.jarvisVault.showUpdates?.();
    addEventListener('pageshow',e=>{if(e.persisted)lock(false)});
    if(guest){
      addEventListener('pagehide',()=>{v.close();document.body.classList.add('locked')},{once:true});
