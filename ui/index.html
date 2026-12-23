@@ -64,6 +64,7 @@
   <form id="ownerFields" class="gateStack" method="post" autocomplete="on" aria-labelledby="gateTitle" hidden>
    <input type="text" name="username" autocomplete="username" value="owner" hidden readonly>
    <label>JARVIS password<input id="pass" type="password" name="password" autocomplete="current-password" required maxlength="256" placeholder="Enter your owner password"></label>
+   <p class="note">Use your owner password on the web and linked Windows PCs. Saved chats and preferences sync when you sign in.</p>
    <button class="primary" id="enter" type="submit">Unlock JARVIS</button>
   </form>
   <div role="alert" id="problem"></div>
@@ -146,8 +147,9 @@
  <label class="row">Voice volume<input id="volume" type="range" min="0" max="100"></label>
  <label class="row">Core motion<input type="checkbox" role="switch" id="motion"></label>
  <label class="row">24-hour clock<input type="checkbox" role="switch" id="hour"></label>
- <label class="row" id="rememberRow">Save chats on this device<input type="checkbox" role="switch" id="saveHistory"></label>
+ <label class="row" id="rememberRow"><span id="rememberLabel">Save chats on this device</span><input type="checkbox" role="switch" id="saveHistory"></label>
  <a class="sourceLink" href="__SOURCE_URL__" target="_blank" rel="noopener noreferrer">Source code · AGPLv3</a>
+ <div id="ownerPanel" hidden><button type="button" class="row" id="syncOwner">Sync now <span id="ownerStatus" role="status"></span></button></div>
  <p class="note" id="profileHint">When enabled, your last 20 chats are kept in this browser. Clear them in Chat history.</p>
  <div class="buttons"><button id="signout" type="button">Lock JARVIS</button><button class="primary" data-close>Done</button></div>
 </section>

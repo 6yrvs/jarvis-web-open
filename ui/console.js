@@ -26,9 +26,66 @@ if(guest){
  $('keyHint').textContent='Personal keys take priority for that provider and last only for this guest session.';
  $('voiceDetails').open=true;
 }
-function save(k,data){jarvisVault.save(k,data).catch(()=>toast('Unable to save changes. Check your browser storage.'))}
 const prefs={answerMode:'auto',name:'',hour:true,speech:false,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,volume:82,saveHistory:false,...read('prefs',{})};
 let history=read('history',[]),tasks=read('tasks',[]),timer=read('timer',null);
+const owner=jarvisVault.ownerSync;
+let saved=history.slice(),ownerMeta=read('ownerMeta',{}),generation=0,pending,poll,running=false,closed=false;
+function save(k,data){
+ jarvisVault.save(k,data).catch(()=>toast('Unable to save changes. Check your browser storage.'));
+ if(owner&&(k==='prefs'||k==='history')){
+   if(k==='history')saved=data.slice();
+   generation++;queueSync();
+ }
+}
+function queueSync(){
+ if(!owner||closed)return;
+ clearTimeout(pending);pending=setTimeout(syncOwner,750);
+}
+function removeSaved(ids){
+ if(!owner)return;
+ ownerMeta.removed=[...new Set([...ids,...(ownerMeta.removed||[])])].slice(0,512);
+ save('ownerMeta',ownerMeta);
+ save('history',saved.filter(c=>!ids.includes(c.id)));
+}
+async function syncOwner(){
+ if(!owner||closed||running)return;
+ const status=$('ownerStatus'),start=generation;
+ running=true;$('syncOwner').disabled=true;status.textContent='Syncing…';
+ try{
+   const data=await owner.exchange({prefs:{...prefs},chats:saved,base:ownerMeta.base,removed:ownerMeta.removed});
+   if(closed||start!==generation)return;
+   const session=history.filter(c=>!saved.some(s=>s.id===c.id&&s.at===c.at));
+   const before=JSON.stringify([prefs,saved,ownerMeta]);
+   saved=data.chats.map(c=>saved.find(s=>s.id===c.id&&s.at===c.at)||c);
+   history=[...session,...saved.filter(c=>!session.some(s=>s.id===c.id))].sort((a,b)=>b.at-a.at);
+   if(prefs.speech!==data.prefs.speech)prefs.voicePreferenceSet=true;
+   Object.assign(prefs,data.prefs);
+   ownerMeta={base:data.prefs};
+   if(before!==JSON.stringify([prefs,saved,ownerMeta])){
+     sync();if(panel.open&&!$('history').hidden)renderHistory();
+     await Promise.all([jarvisVault.save('history',saved),jarvisVault.save('prefs',prefs),jarvisVault.save('ownerMeta',ownerMeta)]);
+   }
+   status.textContent='Synced at '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+ }catch(e){
+   status.textContent=e.name==='OperationError'?'Cannot open synced data. Check the original owner password.':'Sync paused. Check your connection or sign in again.';
+ }finally{
+   running=false;$('syncOwner').disabled=false;
+   if(start!==generation)queueSync();
+ }
+}
+function beginOwner(){
+ if(!owner)return;
+ $('ownerPanel').hidden=false;
+ $('rememberLabel').textContent='Save and sync new chats';
+ $('profileHint').textContent='Owner sync keeps up to 20 recent saved chats, your name, voice preferences, clock and motion in step. Keys, drafts and tasks stay on this device.';
+ $('syncOwner').onclick=syncOwner;
+ const refreshOwner=()=>{if(!document.hidden)syncOwner()};
+ poll=setInterval(refreshOwner,90000);
+ document.addEventListener('visibilitychange',refreshOwner);
+ addEventListener('online',refreshOwner);
+ addEventListener('jarvis-lock',()=>{closed=true;clearTimeout(pending);clearInterval(poll);owner.close();saved=[];ownerMeta={}},{once:true});
+ syncOwner();
+}
 const element=(tag,text,cls)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el};
 const button=(text,run,cls)=>{const b=element('button',text,cls);b.type='button';b.onclick=run;return b};
 function icon(id,name,title){
@@ -107,7 +164,7 @@ $('answerMode').onchange=()=>{prefs.answerMode=$('answerMode').value;save('prefs
 $('alias').onchange=()=>{prefs.name=$('alias').value.trim().slice(0,18);if(sensitive.test(prefs.name))prefs.name='';save('prefs',prefs);sync()};
 for(const k of ['hour','motion','saveHistory'])$(k).onchange=()=>{
  prefs[k]=$(k).checked;
- if(k==='saveHistory'&&!prefs[k])save('history',[]);
+ if(k==='saveHistory'&&!prefs[k]&&!owner)save('history',[]);
  save('prefs',prefs);sync();
 };
 $('volume').oninput=()=>{prefs.volume=+$('volume').value;api.setVolume(prefs.volume/100);save('prefs',prefs)};
@@ -249,14 +306,19 @@ $('setup').onsubmit=e=>{e.preventDefault();void setup('save')};
 $('personalSetup').addEventListener('toggle',()=>{if(!$('personalSetup').open)wipe()});
 $('testGroq').onclick=()=>setup('check');$('preview').onclick=()=>setup('preview');$('disconnect').onclick=()=>setup('disconnect');
 function persist(q,a,local,sources){
- current.push({question:q,answer:a,local,...(sources?.length?{sources}:{})});$('exportChat').disabled=false;
+ current.push({question:q,answer:a,local,...(owner&&!prefs.saveHistory?{unsaved:true}:{}),...(sources?.length?{sources}:{})});$('exportChat').disabled=false;
  while(feed.childElementCount>100)feed.firstElementChild.remove();
  if(current.length>50)current.shift();
  const rows=current.filter(x=>!privateInfo(x.question+' '+x.answer)).slice(-16).map(x=>({...x,answer:x.answer.slice(0,6600)}));
  if(!rows.length)return;
  history=[{id:chatId,at:Date.now(),rows},...history.filter(item=>item.id!==chatId)].slice(0,20);
  while(history.length>1&&JSON.stringify(history).length>540000)history.pop();
- if(prefs.saveHistory)save('history',history);
+ if(prefs.saveHistory){
+   if(owner){
+     const entry={...history[0],rows:rows.filter(r=>!r.unsaved)};
+     if(entry.rows.length)save('history',[entry,...saved.filter(c=>c.id!==entry.id)].slice(0,20));
+   }else save('history',history);
+ }
 }
 // Keep drafts in this document only. Never put them in localStorage or history.
 function parkDraft(){
@@ -288,12 +350,12 @@ $('fresh').onclick=startChat;
 $('find').oninput=renderHistory;
 function deleteChat(key){
  history=history.filter(e=>e.id!==key);drafts.delete(key);
- if(prefs.saveHistory)save('history',history);
+ if(owner)removeSaved([key]);else if(prefs.saveHistory)save('history',history);
  if(chatId===key){switchChat(null,true);return}
  renderHistory();
 }
 function renderHistory(){
- $('historyNote').textContent=(guest?'Only this guest session. Reloading or exiting clears your chats.':prefs.saveHistory?'Saved on this device.':'Session only. Enable saving in Settings to keep chats after reloading.')+' Unsent drafts stay in this tab only.';
+ $('historyNote').textContent=(owner?(prefs.saveHistory?'Saved chats sync across your devices.':'New messages are session only. Existing saved chats still sync.'):guest?'Only this guest session. Reloading or exiting clears your chats.':prefs.saveHistory?'Saved on this device.':'Session only. Enable saving in Settings to keep chats after reloading.')+' Unsent drafts stay in this tab only.';
  const box=$('previous'),pending=$('drafts');box.replaceChildren();pending.replaceChildren();
  const term=$('find').value.trim().toLowerCase();
  const parked=[...drafts.entries()].reverse();
@@ -319,8 +381,8 @@ function renderHistory(){
  $('erase').disabled=!history.length&&!drafts.size&&!current.length&&!input.value&&!clip;
 }
 $('erase').onclick=()=>{
- if(confirm('Clear all chat history, this tab’s drafts and the current conversation?')){
-   history=[];drafts.clear();save('history',[]);switchChat(null,true);
+ if(confirm(owner?'Delete saved chats across linked devices and clear this tab’s drafts and conversation?':'Clear all chat history, this tab’s drafts and the current conversation?')){
+   history=[];drafts.clear();if(owner)removeSaved(saved.map(c=>c.id));else save('history',[]);switchChat(null,true);
  }
 };
 function exportChat(){
@@ -786,5 +848,5 @@ document.addEventListener('keydown',e=>{
 addEventListener('pagehide',()=>{stop();cancelTools();wipe();clearFile();drafts.clear();taskUndo=null;detach()});
 addEventListener('online',()=>{link();refresh()});addEventListener('offline',link);
 setInterval(()=>{if(!document.hidden)clock()},1000);
-sync();schedule();resize();refresh();
+sync();schedule();resize();refresh();beginOwner();
 })();

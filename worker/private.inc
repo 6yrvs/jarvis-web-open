@@ -52,6 +52,39 @@ async function service(req,env){
  }
  if(!await valid(req,key,origin))return fail('Unlock JARVIS again.',401,{'X-Jarvis-Locked':'1'});
  if(path==='session')return json({ok:true});
+ if(path==='owner-sync')return ownerSync(req,env,origin);
  if(path==='usage')return sharedUsage(req,env);
  return api(path,req,env);
+}
+
+// Only the authenticated owner on the configured site reaches this mailbox.
+// The database holds one encrypted snapshot. Updates require the last seen revision.
+const readyOwnerDB=new WeakSet();
+async function ownerSync(req,env,origin){
+ const site=env.JARVIS_PUBLIC_ORIGIN||SITE_DEFAULTS.origin;
+ if(site&&origin!==site)return fail('Use the main website for owner sync.',403);
+ if(limited(req.headers.get('CF-Connecting-IP')||'local','owner-sync'))return fail('Try syncing again in a minute.',429);
+ if(req.headers.get('Content-Type')!=='application/json')return fail('Invalid request.',415);
+ const db=env.JARVIS_ACCOUNTS;
+ if(!db)return fail('Owner storage is unavailable.',503);
+ let body;
+ try{body=JSON.parse(await (await read(req,1450100)).text())}catch{return fail('Invalid sync request.')}
+ if(!body||typeof body!=='object'||Array.isArray(body))return fail('Invalid sync request.');
+ const {revision,payload}=body;
+ if(revision!==undefined&&(!Number.isSafeInteger(revision)||revision<0))return fail('Invalid revision.');
+ if(payload!==undefined&&(revision===undefined||typeof payload!=='string'||payload.length<40||payload.length>1450000||payload.length%4||/[^A-Za-z0-9+/=]/.test(payload)))return fail('Invalid sync packet.');
+ try{
+   if(!readyOwnerDB.has(db)){
+     await db.prepare('CREATE TABLE IF NOT EXISTS owner_sync (slot INTEGER PRIMARY KEY CHECK(slot=1), revision INTEGER NOT NULL, salt TEXT NOT NULL, payload TEXT NOT NULL)').run();
+     await db.prepare("INSERT OR IGNORE INTO owner_sync(slot,revision,salt,payload) VALUES(1,0,?,'')").bind(b64(crypto.getRandomValues(new Uint8Array(16)))).run();
+     readyOwnerDB.add(db);
+   }
+   if(payload!==undefined){
+     const written=await db.prepare('UPDATE owner_sync SET revision=revision+1,payload=? WHERE slot=1 AND revision=? RETURNING revision').bind(payload,revision).first();
+     return json(written||{conflict:true});
+   }
+   const row=await db.prepare("SELECT revision,salt,CASE WHEN revision=? THEN NULL ELSE payload END AS payload FROM owner_sync WHERE slot=1").bind(revision??-1).first();
+   if(row)return json(row);
+ }catch{}
+ return fail('Owner storage is unavailable.',503);
 }

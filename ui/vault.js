@@ -95,7 +95,11 @@ async function start(mode){
      await auth(member?'member/session':'session',{},memberId);
      markup=result.html;shared=result.shared||{};maxAge=result.maxAge;
      v=await unlock(password,exists(storageID)?null:{name:''},storageID);
-     if(!member)v.defaultVoice=result.voice;
+     if(!member){
+       v.defaultVoice=result.voice;
+       const {ownerClient}=await import('./owner-sync.js');
+       v.ownerSync=await ownerClient(password,body=>auth('owner-sync',body));
+     }
    }
  }catch(err){
    if(authorised)await revoke();

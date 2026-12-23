@@ -179,3 +179,37 @@ test('Adaptive reasoning, quiz, and sourced answers each use a single capped pro
  }
  assert.equal(seen.length,5);
 });
+
+test('Owner sync isolates access, encrypts saved chats and merges concurrent changes',async()=>{
+ const {ownerClient}=await import('../public/owner-sync.js');
+ const env=setup(),password=env.JARVIS_PASSWORD;
+ const headers={Cookie:cookie(await post(env,'unlock',{password}))};
+ assert.equal((await post(env,'owner-sync')).status,401);
+ for(const path of ['guest/owner-sync','member/owner-sync'])assert.equal((await post(env,path,{},headers)).status,404);
+ assert.equal((await post(env,'owner-sync',{},headers,'https://another.example')).status,401);
+ assert.equal((await post(env,'owner-sync',{revision:0,payload:'plain text'},headers)).status,400);
+ const send=async body=>{
+   const r=await post(env,'owner-sync',body,headers);
+   assert.equal(r.status,200);return r.json();
+ };
+ const a=await ownerClient(password,send),b=await ownerClient(password,send);
+ const chat=(q)=>({id:crypto.randomUUID(),at:Date.now(),rows:[{question:q,answer:'Welcome',key:'ignored',sources:[{url:'private'}]}]});
+ const one=chat('hello'),two=chat('world');
+ const prefs={name:'Taylor',hour:true,volume:75,saveHistory:true,motion:false,speech:false};
+ await a.exchange({prefs:{...prefs,apiKey:'private'},chats:[one,chat('password is secret')]});
+ const db=env.JARVIS_ACCOUNTS.prepare('SELECT * FROM owner_sync').first();
+ assert.equal(db.revision,1);assert.ok(!db.payload.includes('Taylor'));
+ const data=await b.pull();
+ assert.deepEqual(data.prefs,prefs);assert.equal(data.chats.length,1);
+ assert.deepEqual(Object.keys(data.chats[0].rows[0]),['question','answer','local']);
+ await assert.rejects((await ownerClient(crypto.randomUUID(),send)).pull());
+ const x={base:prefs,prefs:{...prefs,name:'Alex'},chats:[one]};
+ const y={base:prefs,prefs:{...prefs,volume:40},chats:[two]};
+ await Promise.all([a.exchange(x),b.exchange(y)]);
+ const both=await a.pull();
+ assert.equal(both.prefs.volume,40);assert.equal(both.prefs.name,'Alex');assert.equal(both.chats.length,2);
+ await b.exchange({...y,removed:[one.id]});
+ assert.deepEqual((await a.exchange(x)).chats.map(c=>c.id),[two.id]);
+ a.close();await assert.rejects(a.pull());
+ assert.equal((await post({...env,JARVIS_ACCOUNTS:null},'owner-sync',{},headers)).status,503);
+});

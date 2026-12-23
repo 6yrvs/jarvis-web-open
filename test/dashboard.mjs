@@ -9,7 +9,7 @@ const {html}=await (await app.fetch(new Request(origin+'/api/guest',{method:'POS
 const event={preventDefault(){}};
 const later=()=>new Promise(r=>setImmediate(r));
 
-async function dashboard(){
+async function dashboard(ownerSync){
  const listeners={},saved=new Map(),calls=[],downloads=[];
  class Node {
   constructor(tag){this.tag=tag;this.value='';this.style={};this.dataset={};this.children=[];this.text='';this.html='';this.events={};this.innerHTML='';this.scrollTop=0;this.hidden=false;
@@ -51,7 +51,7 @@ async function dashboard(){
  const env=vm.createContext({document,console,crypto,AbortController,Blob,URL:class extends URL{static createObjectURL(b){env.result=b;return 'blob:test'}static revokeObjectURL(){}},setTimeout(){},clearTimeout(){},setInterval(){},clearInterval(){},matchMedia:()=>({matches:false}),navigator:{onLine:true},innerWidth:1300,addEventListener:(k,f)=>listeners[k]=f,confirm:()=>true,
   orbit:{motion(){},show(){},active(){},level(){}},
   jarvis:{async api(k){calls.push(k);return {groq:true,fish:false}},setVolume(){},turns:()=>[],async stream(data,s,write){calls.push('stream');write('AI response')}},
-  jarvisFormat:(el,t)=>{el.textContent=t},jarvisVault:{guest:true,read:(k,d)=>d,async save(k,v){saved.set(k,structuredClone(v))}}});
+  jarvisFormat:(el,t)=>{el.textContent=t},jarvisVault:{guest:!ownerSync,ownerSync,read:(k,d)=>d,async save(k,v){saved.set(k,structuredClone(v))}}});
  env.window=env;
  for(const name of ['day.js','console.js'])vm.runInContext(src(name),env,{filename:name});
  await later();
@@ -176,4 +176,26 @@ test('Maths carry-over is scoped to the active chat. Mode reaches the API and lo
  await submit('Show your working');assert.equal(request.mode,'study');assert.match(context,/17.00/);
  $('new').click();await submit('Double that');assert.equal(context,'Double that');
  await submit('Make a PowerPoint about Rome');assert.equal($('brief').value,'Make a PowerPoint about Rome');
+});
+test('Owner settings and chats appear together. Private turns stay out of later saves.',async()=>{
+ const input=[];
+ const ownerSync={exchange:async x=>{
+   input.push(structuredClone(x));
+   return {prefs:{...x.prefs,name:'Alex',saveHistory:input.length===1?true:x.prefs.saveHistory},chats:x.chats};
+ },close(){}};
+ const {$,submit,saved}=await dashboard(ownerSync);
+ assert.equal($('ownerPanel').hidden,false);assert.equal($('alias').value,'Alex');
+ assert.equal($('saveHistory').checked,true);
+ await submit('what time is it');
+ $('saveHistory').checked=false;$('saveHistory').onchange();
+ await submit('unsaved session question');
+ $('saveHistory').checked=true;$('saveHistory').onchange();
+ await submit('what is the date');
+ await $('syncOwner').click();
+ const chats=input.at(-1).chats;
+ assert.equal(chats.length,1);assert.equal(chats[0].rows.length,2);
+ assert.ok(!JSON.stringify(chats).includes('unsaved session'));
+ assert.equal(saved.get('prefs').name,'Alex');
+ $('erase').click();await $('syncOwner').click();
+ assert.equal(input.at(-1).removed[0],chats[0].id);
 });
