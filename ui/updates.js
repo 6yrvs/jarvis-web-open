@@ -1,6 +1,16 @@
 // Put the newest web release first. Only include changes that have been verified.
 // Older entries remain accessible from the same update log.
 export const updates=[{
+ version:'1.13.1',date:'2026-12-23',
+ added:[
+  'After owner sign-in, open Operator from the top bar or type “Operator, plan my revision”. Give Groq a goal by text or voice and review the steps before starting.',
+  'The owner can combine tasks, a timer, web searches, calculations, notes and downloadable Word, PowerPoint or Excel drafts in one plan.',
+  'The owner can pause between actions, skip a step or change the remaining plan. Completed steps stay visible in the panel.'
+ ],
+ improving:[
+  'Operator is restricted to the owner and loads on demand. Closing it cancels pending steps and releases temporary downloads.'
+ ]
+},{
  version:'1.12.0',date:'2026-12-23',
  added:[
   'Personalisation can learn your preferred reply style and recall a relevant saved chat when you opt in.',

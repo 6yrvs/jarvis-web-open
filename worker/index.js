@@ -112,7 +112,7 @@ function streamText(response){
   });
   return new Response(filtered,{headers:{...priv,'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'private, no-store, no-transform'}});
 }
-async function api(path,req,env){
+async function api(path,req,env,ownerSession=false){
   if(!['chat','create','search','speak','check','transcribe'].includes(path))return fail('Unknown route.',404);
   const uid=req.headers.get('CF-Connecting-IP')||'local';
   if(req.method!=='POST'||req.headers.get('Origin')!==new URL(req.url).origin)return fail('Open J.A.R.V.I.S. directly.',403);
@@ -180,6 +180,8 @@ async function api(path,req,env){
     return json({ok:true});
   }
   if(path==='create'){
+    if(typeof b.kind!=='string')return fail('Choose a supported tool.');
+    if(b.kind==='operator'&&!ownerSession)return fail('Operator requires owner sign-in.',403);
     if(!Object.hasOwn(FILE_SPECS,b.kind)||typeof b.prompt!=='string'||!b.prompt.trim()||b.prompt.length>6000)return fail('Check your file type and description.');
     if(shared){const denied=await reserve(env,req,'chat',4);if(denied)return denied}
     const {schema,instruction}=FILE_SPECS[b.kind];
@@ -191,9 +193,9 @@ async function api(path,req,env){
     if(!r.ok)return providerError(r,'Groq');
     try{
       const result=(await r.json()).choices[0];
-      if(result.finish_reason==='length'||result.message.content.length>140000)throw Error();
+      if((b.kind==='operator'&&result.finish_reason!=='stop')||result.finish_reason==='length'||result.message.content.length>140000)throw Error();
       return json({draft:JSON.parse(result.message.content)});
-    }catch{return fail('J.A.R.V.I.S. could not finish this file. Try a shorter request.',422)}
+    }catch{return fail(b.kind==='operator'?'Incomplete plan. Try a simpler goal.':'J.A.R.V.I.S. could not finish this file. Try a shorter request.',422)}
   }
   if(path!=='chat')return fail('Unknown route.',404);
   const turns=b.messages;

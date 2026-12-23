@@ -404,3 +404,10 @@ body.locked>aside,body.locked>main,body.locked>#toast{display:none}
  .change li+li{margin-top:4px}
  .releaseFoot{padding-block:12px}
 }
+
+.toolmenu button[data-operator]{grid-column:1/-1;flex-direction:row;gap:10px;color:var(--ice)}
+#operatorOpen{display:flex;align-items:center;justify-content:center;gap:8px;width:auto;padding:0 12px;color:var(--ice);border:1px solid #23525c;background:#0a2531;font-size:.85rem}
+#operatorOpen svg{width:18px;height:18px}
+#operatorOpen:hover,#operatorOpen:focus-visible{border-color:var(--ice)}
+@media(max-width:970px){#operatorOpen span{display:none}#operatorOpen{width:34px;padding:0}}
+@media(max-width:520px){#operatorOpen{display:none}}

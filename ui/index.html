@@ -93,6 +93,7 @@
     <button id="exitGuest" hidden title="End this guest session">Exit guest</button>
     <button id="timer" hidden title="Manage timer"></button>
     <div class="right">
+      <button id="operatorOpen" type="button" data-operator aria-label="Operator" title="J.A.R.V.I.S. Operator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m4 4 5 16 3-7 7-3Z M14 15l6 6M17 2v5m-2.5-2.5h5"/></svg><span>Operator</span></button>
       <button id="quick" data-panel="actions" title="Quick actions (Ctrl + K)" aria-label="Quick actions" aria-keyshortcuts="Control+k Meta+k"><svg><use href="#i-grid"/></svg><span>Quick actions</span><kbd>Ctrl K</kbd></button>
       <time id="clock"></time><span class="split"></span>
       <button id="sound" title="Voice replies" aria-label="Voice replies"><svg><use href="#i-sound"/></svg></button>
@@ -214,9 +215,11 @@
  <div id="previous" class="list"></div>
  <div class="buttons"><button id="erase">Clear history</button><button class="primary" id="fresh">New chat</button></div>
 </section>
+<section id="operator" data-title="J.A.R.V.I.S. Operator" hidden></section>
 <section id="studio" data-title="Assistant tools" hidden></section>
 <section id="library" data-title="Tools" hidden>
  <nav class="toolmenu">
+  <button type="button" data-operator><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m4 4 5 16 3-7 7-3Z M14 15l6 6M17 2v5m-2.5-2.5h5"/></svg>Operator</button>
  <button data-panel="search"><svg><use href="#i-web"/></svg>Search web</button>
  <button data-panel="files"><svg><use href="#i-doc"/></svg>Create file</button>
  <button data-panel="coding"><svg><use href="#i-code"/></svg>Write code</button>

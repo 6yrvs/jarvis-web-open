@@ -289,3 +289,40 @@ test('Guest study generation uses the capped, structured request and research om
  }
  assert.equal(seen.length,3);
 });
+
+test('Operator only plans structured Groq actions and rejects unfinished output',async t=>{
+ const env=setup(),seen=[];
+ let reason='stop';
+ t.mock.method(globalThis,'fetch',async (url,init)=>{
+   const body=JSON.parse(init.body);
+   assert.equal(body.response_format.json_schema.name,'jarvis_operator');
+   assert.equal(body.response_format.json_schema.strict,true);
+   await provider(env,seen)(url,init);
+   return Response.json({choices:[{finish_reason:reason,message:{content:'{"steps":[{"action":"timer","title":"Focus","text":"10"}]}'}}]});
+ });
+ const login=await post(env,'unlock',{password:env.JARVIS_PASSWORD});
+ const headers={cookie:cookie(login),...enabled};
+ const group=await post(env,'member/register',{username:'OperatorTester',credential:'d'.repeat(64),salt:'b'.repeat(32)});
+ const member={cookie:cookie(group),'X-Jarvis-Member':(await group.json()).id,...enabled};
+ const request={kind:'operator',prompt:'Focus for ten minutes'};
+ assert.equal((await post(env,'guest/create',request,enabled)).status,403);
+ assert.equal((await post(env,'guest/create',request,headers)).status,403);
+ assert.equal((await post(env,'member/create',request,member)).status,403);
+ assert.equal((await post(env,'create',request,member)).status,401);
+ assert.equal((await post(env,'create',request,enabled)).status,401);
+ assert.equal((await post(env,'guest/create',{...request,kind:['operator']},enabled)).status,400);
+ assert.equal(seen.length,0);
+ const plan=()=>post(env,'create',request,headers);
+ assert.equal((await (await plan()).json()).draft.steps[0].text,'10');
+ reason='length';assert.equal((await plan()).status,422);assert.equal(seen.length,2);
+});
+test('Operator validates the whole plan before enabling actions',async()=>{
+ const {validate}=await import('../public/operator.js');
+ const item=(action,text)=>({action,text,title:'Revision'});
+ const ok=[item('task','Revise'),item('timer','25'),item('docx','Sample paragraph.'),item('pptx','Topic|Sales|Costs\nSummary|Profit'),item('xlsx','Subject|Score\nEnglish|7')];
+ assert.equal((await validate(ok)).length,5);
+ for(const s of [item('launch','shell'),item('timer','0'),item('search','https://example.org'),item('task','Use my password'),item('note','gsk_123456789'),{...ok[0],url:'other'},item('timer','14')]){
+   await assert.rejects(validate([ok[1],s]));
+ }
+ await assert.rejects(validate(Array(9).fill(ok[0])));
+});

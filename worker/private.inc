@@ -48,13 +48,13 @@ async function service(req,env){
    if(!await subtle.verify('HMAC',key,signature,challenge))return fail('Check your J.A.R.V.I.S. password.',401);
    const token=(Date.now()+lifetime*1000)+'.'+b64(crypto.getRandomValues(new Uint8Array(16)));
    const tag=await subtle.sign('HMAC',key,encoder.encode(origin+'\n'+token));
-   return json({html:DASHBOARD,mode:'owner',shared:available(req,env),voice:siteVoice(env),maxAge:lifetime},200,{'Set-Cookie':makeCookie(token+'.'+b64(tag))});
+   return json({html:OWNER_DASHBOARD,mode:'owner',shared:available(req,env),voice:siteVoice(env),maxAge:lifetime},200,{'Set-Cookie':makeCookie(token+'.'+b64(tag))});
  }
  if(!await valid(req,key,origin))return fail('Unlock J.A.R.V.I.S. again.',401,{'X-Jarvis-Locked':'1'});
  if(path==='session')return json({ok:true});
  if(path==='owner-sync')return ownerSync(req,env,origin);
  if(path==='usage')return sharedUsage(req,env);
- return api(path,req,env);
+ return api(path,req,env,true);
 }
 
 // Only the authenticated owner on the configured site reaches this mailbox.

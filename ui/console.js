@@ -29,6 +29,7 @@ if(guest){
 const prefs={answerMode:'auto',name:'',hour:true,speech:false,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,volume:82,saveHistory:false,...read('prefs',{})};
 let history=read('history',[]),tasks=read('tasks',[]),timer=read('timer',null);
 const owner=jarvisVault.ownerSync;
+const operatorAllowed=!!owner&&!guest&&!jarvisVault.memberId;
 let saved=history.slice(),synced=0,retryStorage=false,ownerMeta=read('ownerMeta',{}),generation=0,pending,poll,running=false,closed=false;
 function save(k,data){
  jarvisVault.save(k,data).catch(()=>toast('Unable to save changes. Check your browser storage.'));
@@ -289,7 +290,33 @@ function studioCommand(q){
  studio(tab);return true;
 }
 
+let operatorJob;
+function closeOperator(){operatorJob?.abort();operatorJob=null}
+async function showOperator(initial=''){
+ if(!operatorAllowed)return toast('Operator requires owner sign-in.');
+ open('operator');
+ const ac=operatorJob=new AbortController(),host=$('operator');
+ host.textContent='Loading…';
+ try{
+   const {mount}=await import('./operator.js');
+   ac.signal.throwIfAborted();
+   mount(host,{
+     api:api.api,capture:api.capture,release:()=>api.releaseAudio?.(),calc,sources:sourcePack,anchor,
+     task:text=>{
+       const result=localTasks('Add task '+text);
+       if(!result?.next&&!result?.answer?.startsWith('Already on'))throw Error(result?.answer||'Could not add that task.');
+       return result.answer;
+     },
+     timer:n=>{
+       if(timer)throw Error('A timer is already running. Skip this step or end your current timer.');
+       return startTimer(n);
+     }
+   },ac.signal,initial);
+ }catch(e){if(!ac.signal.aborted)host.textContent='Operator could not load. Close this panel and try again.'}
+}
+for(const el of document.querySelectorAll('[data-operator]'))el.onclick=()=>showOperator();
 function cancelTools(){
+ closeOperator();
  closeStudio();
  preview?.cancel();preview=null;idleAudio();searching?.abort();creating?.abort();
  $('make').disabled=false;$('lookup').querySelector('button').disabled=false;
@@ -592,6 +619,7 @@ function renderActions(){
    ['Conversation history','recent chats drafts',()=>open('history','actions')],
    ['My tasks','to do list today',()=>open('tasks','actions')],
    ['Focus timer','study clock pause break',()=>open('focus','actions')],
+   ...(operatorAllowed?[['Operator','plan tasks run steps Groq',()=>showOperator()]]:[]),
    ['Study mode','flashcards revision quiz',()=>studio('study')],
    ['Health check','issues help troubleshoot',()=>studio('health')],
    ['Deep research','compare evidence reports',()=>studio('research')],
@@ -771,6 +799,8 @@ async function readAloud(text){
 async function ask(question,spoken=false,extra=null){
  const q=question.trim();if(!q||q.length>4000){toast('Enter a message up to 4,000 characters.');return}
  if(sensitive.test(q)||sensitive.test(extra?.text||'')){input.value='';detach();resize();open('voices');$('personalSetup').open=true;report('setupNote','Keep API keys out of chat. Use these private fields.',true);return}
+ const op=!extra&&q.match(/^(?:(?:hey )?(?:jarvis|j\.a\.r\.v\.i\.s\.?)[,. ]+|please )*operator(?:[,\s:.]+([\s\S]*))?$/i);
+ if(op){if(!operatorAllowed)return toast('Operator requires owner sign-in.');if(input.value.trim()===q){input.value='';resize()}return showOperator((op[1]||'').trim())}
  if(!extra&&studioCommand(q)){if(input.value.trim()===q){input.value='';resize()}return}
  const deep=!extra&&/^deep research\s+/i.test(q);
  const research=!extra&&q.match(/^(?:deep research(?: on)?|research(?: the web for)?|look into|find sources (?:on|for))\s+(.+)$/i);
