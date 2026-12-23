@@ -1,6 +1,14 @@
 // Put the newest web release first. Only include changes that have been verified.
 // Older entries remain accessible from the same update log.
 export const updates=[{
+ version:'1.13.2',date:'2026-12-23',
+ fixed:[
+  'Operator now checks common arithmetic formats and calculates the answer itself. New goal stays clear of Pause when a run finishes.'
+ ],
+ added:[
+  'Owners can plan simple calculations and literal notes without spending shared AI units. Enter one step per line, such as 18 * 7 or “Note: Review cash flow”.'
+ ]
+},{
  version:'1.13.1',date:'2026-12-23',
  added:[
   'After owner sign-in, open Operator from the top bar or type “Operator, plan my revision”. Give Groq a goal by text or voice and review the steps before starting.',

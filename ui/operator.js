@@ -15,9 +15,42 @@ function shape({action,title,text}){
  const formats=headers.map((_,i)=>body.every(r=>/^-?\d+(\.\d+)?$/.test(r[i]))?'number':'text');
  return {title,headers,formats,rows:body.map(cells=>({cells}))};
 }
-export async function validate(data,calc){
+// Only the local calculator evaluates an expression. Never use a model's answer as the result.
+function expression(value,calc){
+ const s=value.trim().replace(/^(?:please\s+)?(?:what is|what's|calculate|compute|evaluate|calc)\b[:\s]*/i,'')
+   .replace(/[?.]$/,'').replace(/(\d|\))\s*[xX×]\s*(?=\d|\()/g,'$1*')
+   .replace(/\b(?:times|multiplied by)\b/gi,'*').replace(/\bdivided by\b/gi,'/')
+   .replace(/\bplus\b/gi,'+').replace(/\bminus\b/gi,'-').replace(/÷/g,'/').replace(/−/g,'-').trim();
+ if(!s||s.length>200||/\d\s+\d/.test(s)||!/^[\d.()+*/%\s-]+$/.test(s))return '';
+ return /^= /.test(calc(s)||'')?s:'';
+}
+// Explicit arithmetic and literal notes can be reviewed even with no shared AI units left.
+export function localSteps(goal,calc){
+ const lines=goal.trim().split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+ if(!lines.length||lines.length>8)return null;
+ const steps=[];
+ for(const line of lines){
+   const note=/^note:\s*(.+)$/i.exec(line);
+   if(note){steps.push({action:'note',title:'Note',text:note[1]});continue}
+   const text=expression(line,calc);
+   if(!text)return null;
+   steps.push({action:'calculate',title:'Calculation',text});
+ }
+ return steps;
+}
+function requestedMath(goal,calc){
+ // Use only bounded arithmetic written in the instruction, never arbitrary numbers from a draft.
+ const clauses=goal.split(/[,;\n]|\.\s+|\b(?:then|finally|and)\b/i);
+ return clauses.map(c=>{
+   const math=/\b(?:calculate|compute|evaluate|calc|what is)\s+(.+?)\s*(?:using (?:the )?calculator)?[.?]?$/i.exec(c.trim());
+   return math?expression(math[1],calc):'';
+ }).filter(Boolean);
+}
+export async function validate(data,calc,goal=''){
  check(Array.isArray(data)&&data.length&&data.length<=8);
- let total=0,timers=0,searches=0,files=0;
+ let total=0,timers=0,searches=0,files=0,mathIndex=0;
+ const count=data.filter(step=>step?.action==='calculate').length;
+ const requested=count?requestedMath(goal,calc):[];
  const rows=[];
  for(const item of data){
    check(item&&Object.keys(item).length===3&&typeof item.action==='string'&&Object.hasOwn(labels,item.action));
@@ -27,7 +60,16 @@ export async function validate(data,calc){
    if(action==='task')check(s.text.length<=180&&!/\n/.test(s.text));
    if(action==='timer')check(++timers===1&&/^[1-9]\d{0,2}$/.test(s.text)&&+s.text<=180);
    if(action==='search')check(++searches<=2&&s.text.length<=220&&!/\n|@|:\/\/|\d{9}/.test(s.text));
-   if(action==='calculate')check(/^= /.test(calc(s.text)||''),'Use a simple calculation with numbers and arithmetic signs.');
+   if(action==='calculate'){
+     const raw=s.text.replace(/\s*=\s*(?:[+\-−]?\d+(?:\.\d+)?|\?)?$/,'');
+     const direct=expression(raw,calc);
+     const supplied=requested.length===count?requested[mathIndex]:'';
+     const resultOnly=/^(?:(?:result|answer)\s*[:=]?\s*)?[+\-−]?\d+(?:\.\d+)?[.]?$/i.test(s.text);
+     // Prefer operations stated in order in the request. A bare answer is never an expression.
+     const source=supplied||(!resultOnly?direct:expression(s.title,calc));
+     check(source,'I need a calculation like 18 * 7. Enter it on a separate line to calculate locally.');
+     s.text=source;mathIndex++;
+   }
    if(file(s)){
      check(++files<=3);
      const office=await import('./office.js');
@@ -63,14 +105,15 @@ export function mount(root,env,outer,initial=''){
  const pause=button('Pause',()=>{hold=true;state='pausing';draw('Pausing after this step…')});
  const stop=button('Stop',halt,'opBtn opStop'),reset=button('New goal',clear);
  const controls=make('div','','opBar');controls.append(mic,submit);
- const privacy=make('p','Groq receives the goal, pending steps and any voice clip you submit. Each shared plan uses 4 chat units. Web searches use Wikipedia and Bing News. Downloads stay in this panel until you close it.','opHint');
+ const privacy=make('p','For local steps, enter a calculation like 18 * 7 or “Note: Review cash flow” on each line. Other goals, revisions and submitted voice clips go to Groq. A shared AI plan uses 4 chat units. Searches use Wikipedia and Bing News. Save downloads before closing.','opHint');
  const scope=make('p','Web Operator works inside J.A.R.V.I.S. For PC apps and window controls, use Operator in Windows.','opHint');
- actions.append(run,pause,stop,reset);
+ // Keep New goal away from Pause so a late click cannot discard a just-completed run.
+ band.append(reset);actions.append(run,pause,stop);
  root.replaceChildren(band,intro,samples,list,report,actions,field,controls,privacy,scope);
  function revoke(){for(const url of urls.splice(0))URL.revokeObjectURL(url)}
  function clear(){
    if(busy)return;
-   revoke();plan=[];finished=[];state='idle';field.value='';draw('Ready');field.focus();
+   revoke();tag.textContent='GROQ';plan=[];finished=[];state='idle';field.value='';draw('Ready');field.focus();
  }
  function release(){if(recording)env.release();recording=null}
  function halt(){
@@ -111,7 +154,7 @@ export function mount(root,env,outer,initial=''){
    run.hidden=!hasPlan||busy;run.textContent=state==='paused'?'Resume':state==='failed'?'Retry remaining':'Run steps';
    pause.hidden=!running;pause.disabled=hold;stop.hidden=!busy&&!hasPlan;
    reset.hidden=busy||(!hasPlan&&!finished.length);
-   actions.hidden=[run,pause,stop,reset].every(b=>b.hidden);
+   actions.hidden=[run,pause,stop].every(b=>b.hidden);
    report.textContent=running?'Running step '+(finished.length+1)+' of '+(finished.length+plan.length):hasPlan?'Review all text and actions before running.':'';
    report.hidden=!report.textContent;
  }
@@ -137,10 +180,12 @@ export function mount(root,env,outer,initial=''){
    if(!safe(goal,1650))return draw('Use a short goal without sensitive details.',true);
    const prompt=JSON.stringify({goal,remaining:plan,completed:finished.length});
    if(prompt.length>6000)return draw('Shorten the correction or skip a step first.',true);
-   const ac=job=new AbortController();busy=true;state='planning';draw('Planning with Groq…');
+   const local=!plan.length&&localSteps(goal,env.calc);
+   tag.textContent=local?'LOCAL':'GROQ';
+   const ac=job=new AbortController();busy=true;state='planning';draw(local?'Checking steps…':'Planning with Groq…');
    try{
-     const {draft}=await env.api('create',{kind:'operator',prompt},ac.signal);
-     const next=await validate(draft?.steps,env.calc);ac.signal.throwIfAborted();
+     const steps=local||(await env.api('create',{kind:'operator',prompt},ac.signal)).draft?.steps;
+     const next=await validate(steps,env.calc,goal);ac.signal.throwIfAborted();
      check(finished.length+next.length<=16,'Start a new goal to add more steps.');
      plan=next;field.value='';state='review';busy=false;
      draw('Review · '+plan.length+(plan.length===1?' step':' steps'));

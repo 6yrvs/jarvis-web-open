@@ -326,3 +326,26 @@ test('Operator validates the whole plan before enabling actions',async()=>{
  }
  await assert.rejects(validate(Array(9).fill(ok[0])));
 });
+
+test('Operator takes calculator input from explicit requests and ignores model-supplied answers',async()=>{
+ const {validate,localSteps}=await import('../public/operator.js');
+ const calc=s=>({'18*7':'= 126','144/12':'= 12','8+3':'= 11'})[s.replaceAll(' ','')]||null;
+ const math=(text,title='Calculation')=>({action:'calculate',title,text});
+ const note={action:'note',title:'Note',text:'Review cash flow'};
+ const goal='First calculate 18 * 7 using the calculator. Then draft a note. Finally calculate 144 / 12 using the calculator.';
+ const steps=await validate([math('126'),note,math('144 / 12 = 17')],calc,goal);
+ assert.deepEqual(steps.map(s=>s.text),['18 * 7','Review cash flow','144 / 12']);
+ for(const raw of ['18×7 = 999','18x7','18 times 7','18 * 7 =','18*7']){
+   const [s]=await validate([math(raw)],calc);
+   assert.equal(calc(s.text),'= 126');
+ }
+ const [s]=await validate([math('126','18*7')],calc);
+ assert.equal(s.text,'18*7');
+ const local=localSteps('Calculate 18 * 7\nNote: Review cash flow\n144 ÷ 12',calc);
+ assert.deepEqual((await validate(local,calc)).map(s=>s.action),['calculate','note','calculate']);
+ assert.equal(localSteps('Calculate 18 * 7, then open a file',calc),null);
+ for(const bad of ['126','1 8*7','1/0','18*7 + bad','18*7 = call()']){
+   await assert.rejects(validate([note,math(bad)],calc));
+ }
+ await assert.rejects(validate([math('126'),math('12')],calc,'Calculate 18*7'));
+});

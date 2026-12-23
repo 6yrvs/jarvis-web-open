@@ -25,5 +25,6 @@
 .opSkip{padding:1px 3px}
 .opResult a{display:block;margin:6px 0;text-decoration:underline}
 .opResult{margin-top:7px}
+#operator .opBand .opBtn{margin-left:auto;flex-shrink:0}
 #operator .opHint,#operator .opReport{font-size:.79rem;line-height:1.6;color:#98b7c9;margin:14px 0 0}
 #operator .opReport{margin:0 0 8px}
