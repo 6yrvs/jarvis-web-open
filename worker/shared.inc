@@ -41,7 +41,8 @@ function sharedConfig(path,req,env){
  const enabled=available(req,env);
  if(path==='speak'){
    if(!enabled.fish)return null;
-   return {shared:true,fish:env.JARVIS_FISH_KEY,voice:siteVoice(env),engine:'s3-pro'};
+   // The site key must never use a visitor-supplied engine or retry on a paid tier.
+   return {shared:true,fish:env.JARVIS_FISH_KEY,voice:siteVoice(env),engine:'s3-pro-free'};
  }
  if(!enabled.groq)return null;
  return {shared:true,groq:env.JARVIS_GROQ_KEY,model:'openai/gpt-oss-120b',stt:'whisper-large-v3-turbo'};

@@ -191,7 +191,7 @@ function connections(){
  $('sharedPanel').hidden=!included;
  $('siteUsage').hidden=guest||!!jarvisVault.memberId||!included;
  $('chatSource').textContent=source(cfg.ownGroq,shared.groq);
- $('speechSource').textContent=source(cfg.ownFish,shared.fish);
+ $('speechSource').textContent=cfg.sharedFish?'S3 Pro Free':source(cfg.ownFish,shared.fish);
  $('sharedNote').textContent=(cfg.sharedGroq&&cfg.sharedFish?'No keys needed. ':cfg.temporary?'Personal keys take priority. ':'')+'Shared usage resets at midnight UTC.';
  $('personalTitle').textContent=included?'Personal connections (optional)':'Personal connections';
  $('personalSetup').open=!included||!cfg.groq||!cfg.fish||!!resumeAction;

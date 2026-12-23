@@ -19,7 +19,7 @@ function provider(env,seen){
   assert.equal(init.redirect,'manual');
   seen.push(url);
   if(fish){
-   assert.equal(init.headers.model,'s3-pro');
+   assert.equal(init.headers.model,'s3-pro-free');
    assert.equal(JSON.parse(init.body).reference_id,'1234567890abcdef1234567890abcdef');
    return mp3();
   }
@@ -80,23 +80,25 @@ test('Authenticated members and owner can use shared services. Only the owner se
  t.mock.method(globalThis,'fetch',provider(env,seen));
  const r=await post(env,'member/register',{username:'Member123',credential:'d'.repeat(64),salt:'b'.repeat(32)});
  const headers={cookie:cookie(r),'X-Jarvis-Member':(await r.json()).id,...enabled};
- assert.equal((await post(env,'member/speak',{text:'Hello'},{...headers,'X-Jarvis-Voice':'0'.repeat(32),'X-Jarvis-Engine':'s1'})).status,200);
+ assert.equal((await post(env,'member/speak',{text:'Hello'},{...headers,'X-Jarvis-Voice':'0'.repeat(32),'X-Jarvis-Engine':'s3-pro'})).status,200);
  assert.equal((await post(env,'member/chat',prompt,headers)).status,200);
  assert.equal((await post(env,'member/usage',{},headers)).status,404);
  assert.equal((await post(env,'usage',{},headers)).status,401);
  assert.equal((await post(env,'guest/usage')).status,404);
  const owner={cookie:cookie(await post(env,'unlock',{password:env.JARVIS_PASSWORD}))};
+ assert.equal((await post(env,'speak',{text:'Hello'},{...owner,...enabled,'X-Jarvis-Engine':'s3-pro'})).status,200);
  assert.equal((await post(env,'transcribe',audio,{...owner,...enabled,'Content-Type':'audio/webm'})).status,200);
  const totals=await (await post(env,'usage',{},owner)).json();
- assert.deepEqual(totals.usage.map(i=>i.used),[1,1,40]);
+ assert.deepEqual(totals.usage.map(i=>i.used),[1,1,80]);
  assert.deepEqual(totals.usage.map(i=>i.limit),[120,60,12000]);
  assert.equal((await post(env,'member/chat',prompt,enabled)).status,401);
- assert.equal(seen.length,3);
+ assert.equal(seen.length,4);
 });
 test('Shared voice errors distinguish access, credit and outages without exposing provider data',async t=>{
  const env=setup();
  let status,calls=0;
- t.mock.method(globalThis,'fetch',async()=>{
+ t.mock.method(globalThis,'fetch',async(url,init)=>{
+   assert.equal(init.headers.model,'s3-pro-free');
    calls++;
    return new Response(env.JARVIS_FISH_KEY,{status,headers:{'X-Private':env.JARVIS_VOICE_ID}});
  });
