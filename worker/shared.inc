@@ -88,5 +88,18 @@ async function sharedUsage(req,env){
 }
 function sharedError(response,name){
  if(response.status===429)return fail('Shared '+name+' is busy. Please wait a moment and retry.',429);
+ if(name==='Fish Audio'){
+   // Only report a fixed category. Upstream responses can include request data.
+   const reason={
+     400:'Fish Audio rejected the speech request. Try a shorter message or check the voice settings.',
+     401:'Fish Audio rejected the site’s voice key. The owner can update it in Cloudflare.',
+     402:'Shared speech reached a Fish Audio credit or spending limit.',
+     403:'Fish Audio denied access to speech or the selected voice.',
+     404:'Fish Audio could not find the selected voice or engine.',
+     413:'This reply is too long for Fish Audio. Try a shorter message.',
+     422:'Fish Audio could not process this text or voice configuration.'
+   }[response.status];
+   return fail(reason||'Fish Audio is temporarily unavailable. Try Read aloud again later.',503);
+ }
  return fail('Shared '+name+' is unavailable. The site owner can check the provider key, access and credit.',503);
 }

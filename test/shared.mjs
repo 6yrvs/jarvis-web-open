@@ -93,6 +93,26 @@ test('Authenticated members and owner can use shared services. Only the owner se
  assert.equal((await post(env,'member/chat',prompt,enabled)).status,401);
  assert.equal(seen.length,3);
 });
+test('Shared voice errors distinguish access, credit and outages without exposing provider data',async t=>{
+ const env=setup();
+ let status,calls=0;
+ t.mock.method(globalThis,'fetch',async()=>{
+   calls++;
+   return new Response(env.JARVIS_FISH_KEY,{status,headers:{'X-Private':env.JARVIS_VOICE_ID}});
+ });
+ const cases=[[400,/speech request/],[401,/key/],[402,/credit/],[403,/access/],[404,/find/],
+  [413,/too long/],[422,/process/],[429,/busy/],[502,/temporarily/]];
+ for(const [code,reason] of cases){
+   status=code;
+   const r=await post(env,'guest/speak',{text:'Hello.'},enabled);
+   assert.equal(r.status,code===429?429:503);
+   assert.equal(r.headers.get('X-Private'),null);
+   const body=await r.text();
+   assert.match(JSON.parse(body).error,reason);
+   assert.ok(!body.includes(env.JARVIS_FISH_KEY)&&!body.includes(env.JARVIS_VOICE_ID));
+ }
+ assert.equal(calls,cases.length);
+});
 test('Site and network caps are enforced across concurrent requests and reloads before a provider call',async t=>{
  const env={...setup(),JARVIS_SPEECH_LIMIT:'2500',JARVIS_CHAT_LIMIT:'2',JARVIS_MIC_LIMIT:'1'};
  const seen=[];t.mock.method(globalThis,'fetch',provider(env,seen));
