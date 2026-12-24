@@ -28,3 +28,6 @@
 #operator .opBand .opBtn{margin-left:auto;flex-shrink:0}
 #operator .opHint,#operator .opReport{font-size:.79rem;line-height:1.6;color:#98b7c9;margin:14px 0 0}
 #operator .opReport{margin:0 0 8px}
+
+.opBand.listening .opModel{color:#041619;background:var(--ice);white-space:nowrap}
+.opBand.listening .opStatus{color:var(--ice);font-weight:600}

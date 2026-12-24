@@ -83,7 +83,7 @@ const make=(tag,text,cls)=>{const el=document.createElement(tag);if(text)el.text
 function button(text,click,cls='opBtn'){
  const el=make('button',text,cls);el.type='button';el.onclick=click;return el;
 }
-export function mount(root,env,outer,initial=''){
+export function mount(root,env,outer,initial='',quickVoice=false){
  if(!document.getElementById('operatorSkin')){
    const link=make('link');link.id='operatorSkin';link.rel='stylesheet';link.href='./operator.css';document.head.append(link);
  }
@@ -101,7 +101,7 @@ export function mount(root,env,outer,initial=''){
   ['Build a budget','Create a sample three-month budget spreadsheet in pounds and add a task to check the costs.']
  ])samples.append(button(title,()=>{field.value=goal;field.focus()}));
  const list=make('ol','','opList'),actions=make('div','','opBar'),report=make('div','','opReport');
- const mic=button('Speak',voice),submit=button('Plan steps',prepare,'opBtn opMain'),run=button('Run steps',start,'opBtn opMain');
+ const mic=button('Speak',()=>voice(false)),submit=button('Plan steps',prepare,'opBtn opMain'),run=button('Run steps',start,'opBtn opMain');
  const pause=button('Pause',()=>{hold=true;state='pausing';draw('Pausing after this step…')});
  const stop=button('Stop',halt,'opBtn opStop'),reset=button('New goal',clear);
  const controls=make('div','','opBar');controls.append(mic,submit);
@@ -115,7 +115,7 @@ export function mount(root,env,outer,initial=''){
    if(busy)return;
    revoke();tag.textContent='GROQ';plan=[];finished=[];state='idle';field.value='';draw('Ready');field.focus();
  }
- function release(){if(recording)env.release();recording=null}
+ function release(){if(recording||quickVoice)env.release();recording=null}
  function halt(){
    const hadWork=finished.length>0;
    job?.abort();job=null;release();busy=false;hold=false;
@@ -129,6 +129,8 @@ export function mount(root,env,outer,initial=''){
    if(outer.aborted)return;
    const running=state==='running'||state==='pausing';
    const hasPlan=plan.length>0;
+   band.classList.toggle('listening',!!recording);
+   tag.textContent=recording?'MIC ON':tag.textContent==='MIC ON'?'GROQ':tag.textContent;
    status.textContent=message;status.classList.toggle('warn',problem);
    intro.hidden=samples.hidden=!!finished.length||hasPlan||busy;
    field.hidden=controls.hidden=running||state==='done';
@@ -158,18 +160,30 @@ export function mount(root,env,outer,initial=''){
    report.textContent=running?'Running step '+(finished.length+1)+' of '+(finished.length+plan.length):hasPlan?'Review all text and actions before running.':'';
    report.hidden=!report.textContent;
  }
- async function voice(){
+ async function voice(direct){
    if(recording){recording.submit();return}
    if(busy)return;
    const ac=job=new AbortController();busy=true;
    try{
-     recording=env.capture(ac.signal,()=>{},()=>{if(job===ac)draw('Listening…')});
+     if(direct){
+       draw('Checking owner access…');
+       const active=await env.api('session',{},ac.signal);ac.signal.throwIfAborted();
+       check(active?.ok===true,'Sign in as owner again to use Voice Operator.');
+     }
+     check(!document.hidden,'Return to this tab to use the microphone.');
+     recording=env.capture(ac.signal,()=>{},()=>{if(job===ac)draw(direct?'Listening… Pause to plan with Groq.':'Listening…')});
      draw('Opening microphone…');
      const blob=await recording.result;ac.signal.throwIfAborted();
      release();draw('Transcribing…');
      if(!blob)throw Error('No speech detected. Try again.');
      const {text}=await env.api('transcribe',blob,ac.signal);ac.signal.throwIfAborted();
+     check(typeof text==='string'&&text.trim(),'No speech detected. Try again.');
      check(text.length<=field.maxLength,'Try a shorter instruction.');
+     if(direct){
+       if(/^(stop|cancel|never mind|stop listening|cancel operator)[.!?]*$/i.test(text.trim()))return halt();
+       field.value=text.trim();busy=false;job=null;
+       return prepare();
+     }
      field.value=text;busy=false;draw('Check the transcript before planning.');field.focus();
    }catch(e){if(!ac.signal.aborted){release();busy=false;draw(e.message,true)}}
    finally{if(job===ac)job=null}
@@ -237,5 +251,7 @@ export function mount(root,env,outer,initial=''){
    finally{if(job===ac)job=null}
  }
  field.onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();prepare()}};
- draw('Ready');field.focus();
+ draw('Ready');
+ if(quickVoice)voice(true);
+ else field.focus();
 }

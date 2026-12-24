@@ -411,3 +411,13 @@ body.locked>aside,body.locked>main,body.locked>#toast{display:none}
 #operatorOpen:hover,#operatorOpen:focus-visible{border-color:var(--ice)}
 @media(max-width:970px){#operatorOpen span{display:none}#operatorOpen{width:34px;padding:0}}
 @media(max-width:520px){#operatorOpen{display:none}}
+
+#operatorVoice{display:grid;place-items:center;width:40px;flex:none;color:var(--ice);background:#103441;border:1px solid #296476}
+#operatorVoice svg{width:19px;height:19px}
+#operatorVoice:is(:hover,:focus-visible){color:#061a24;background:var(--ice);border-color:var(--ice)}
+@media(min-width:521px){
+ #operatorOpen{border-radius:11px 0 0 11px;border-right:none}
+ #operatorVoice{margin-left:-5px;border-radius:0 11px 11px 0}
+}
+@media(max-width:620px){.top:has(#operatorVoice) #clock{display:none}}
+@media(max-width:430px){.top:has(#operatorVoice) #network span{display:none}}

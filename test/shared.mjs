@@ -345,6 +345,15 @@ test('Guest study generation uses the capped, structured request and research om
  assert.equal(seen.length,3);
 });
 
+test('Only the owner receives the Voice Operator shortcut',async()=>{
+ const env=setup();
+ for(const [route,body] of [['unlock',{password:env.JARVIS_PASSWORD}],['guest',{}],['member/register',{username:'VoiceTester',credential:'e'.repeat(64),salt:'c'.repeat(32)}]]){
+   const r=await post(env,route,body);assert.equal(r.status,200);
+   const {html}=await r.json();
+   assert.equal(html.includes('id="operatorVoice"'),route==='unlock');
+   assert.equal(html.includes('data-operator="voice"'),route==='unlock');
+ }
+});
 test('Operator only plans structured Groq actions and rejects unfinished output',async t=>{
  const env=setup(),seen=[];
  let reason='stop';

@@ -94,6 +94,7 @@
     <button id="timer" hidden title="Manage timer"></button>
     <div class="right">
       <button id="operatorOpen" type="button" data-operator aria-label="Operator" title="J.A.R.V.I.S. Operator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m4 4 5 16 3-7 7-3Z M14 15l6 6M17 2v5m-2.5-2.5h5"/></svg><span>Operator</span></button>
+      <button type="button" data-operator="voice" id="operatorVoice" aria-label="Voice Operator" title="Voice Operator · Speak once to plan with Groq. Review before running."><svg aria-hidden="true"><use href="#i-mic"/></svg></button>
       <button id="quick" data-panel="actions" title="Quick actions (Ctrl + K)" aria-label="Quick actions" aria-keyshortcuts="Control+k Meta+k"><svg><use href="#i-grid"/></svg><span>Quick actions</span><kbd>Ctrl K</kbd></button>
       <time id="clock"></time><span class="split"></span>
       <button id="sound" title="Voice replies" aria-label="Voice replies"><svg><use href="#i-sound"/></svg></button>
@@ -229,6 +230,7 @@
  <button data-studio="edit"><svg><use href="#i-doc"/></svg>Edit file</button>
  <button data-studio="personal"><svg><use href="#i-gear"/></svg>Personalisation</button>
  <button data-panel="focus"><svg><use href="#i-time"/></svg>Focus timer</button>
+ <button type="button" data-operator="voice"><svg aria-hidden="true"><use href="#i-mic"/></svg>Voice Operator</button>
  <button data-panel="voices"><svg><use href="#i-mic"/></svg>Voice &amp; AI</button>
  </nav>
  <p class="note">Try “What time is it?”, “Calculate 20 × 4”, “Add task revise cash flow” or “Set a timer for 5 minutes”.</p>

@@ -292,16 +292,22 @@ function studioCommand(q){
 
 let operatorJob;
 function closeOperator(){operatorJob?.abort();operatorJob=null}
-async function showOperator(initial=''){
+async function showOperator(initial='',voice=false){
  if(!operatorAllowed)return toast('Operator requires owner sign-in.');
  open('operator');
  const ac=operatorJob=new AbortController(),host=$('operator');
  host.textContent='Loading…';
  try{
+   if(voice){
+     if(document.hidden)throw Error('Open this tab first.');
+     clearTimeout(idleAudioTimer);
+     try{api.unlock()}catch{}
+     ac.signal.addEventListener('abort',()=>idleAudio(),{once:true});
+   }
    const {mount}=await import('./operator.js');
    ac.signal.throwIfAborted();
    mount(host,{
-     api:api.api,capture:api.capture,release:()=>api.releaseAudio?.(),calc,sources:sourcePack,anchor,
+     api:api.api,capture:(...args)=>{clearTimeout(idleAudioTimer);return api.capture(...args)},release:()=>api.releaseAudio?.(),calc,sources:sourcePack,anchor,
      task:text=>{
        const result=localTasks('Add task '+text);
        if(!result?.next&&!result?.answer?.startsWith('Already on'))throw Error(result?.answer||'Could not add that task.');
@@ -311,10 +317,10 @@ async function showOperator(initial=''){
        if(timer)throw Error('A timer is already running. Skip this step or end your current timer.');
        return startTimer(n);
      }
-   },ac.signal,initial);
+   },ac.signal,initial,voice);
  }catch(e){if(!ac.signal.aborted)host.textContent='Operator could not load. Close this panel and try again.'}
 }
-for(const el of document.querySelectorAll('[data-operator]'))el.onclick=()=>showOperator();
+for(const el of document.querySelectorAll('[data-operator]'))el.onclick=()=>showOperator('',el.dataset.operator==='voice');
 function cancelTools(){
  closeOperator();
  closeStudio();

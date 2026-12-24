@@ -1,6 +1,15 @@
 // Put the newest web release first. Only include changes that have been verified.
 // Older entries remain accessible from the same update log.
 export const updates=[{
+ version:'1.14.0',date:'2026-12-24',
+ added:[
+  'Owner accounts now have Voice Operator. Click the mic beside Operator, say your goal and pause. Groq turns your request into a plan. Review it before choosing Run steps.',
+  'On the web, try “Search for cash flow examples and draft a revision note”. Use the Windows app to control PC windows.'
+ ],
+ fixed:[
+  'Longer voice instructions keep the microphone active until you finish, cancel or reach the recording limit.'
+ ]
+},{
  version:'1.13.3',date:'2026-12-23',
  fixed:[
   'Owner AI requests no longer use the guest and member allowance. Guest and member limits stay the same.'
