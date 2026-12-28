@@ -127,3 +127,87 @@ test('New fixed actions require an upgraded paired desktop and a fresh phone. Co
  await pc.run('poll',{watch:'C:/Main.ahk'});
  assert.deepEqual(await (await phone.run('status')).json(),{linked:true,watch:'active',id,state:'monitor',total:1,step:1});
 });
+
+import {fisch} from '../public/fisch.js';
+const numbers=()=>({at:Date.now(),goal:424,mode:'active',reader:true,preview:true,level:356,read:Date.now(),privateText:'hidden'});
+async function linked(){
+ const f=fixture(),pc=await f.login(),mobile=await f.login(),code='59178251',afk=numbers();
+ assert.equal((await pc.run('begin',{code,watch:'active',afk})).status,200);
+ const pair=await (await mobile.run('pair',{code})).json();assert.equal(pair.afk.level,356);assert.equal(pair.afk.privateText,undefined);
+ return {...f,pc,mobile};
+}
+test('Fisch commands, ETA and same-level XP are optional, never guessed',()=>{
+ assert.equal(fisch.intent('ULTRON, what level am I in Fisch?'),'level');
+ assert.equal(fisch.intent('how did my fisch grind go overnight?'),'report');
+ assert.equal(fisch.intent('show my game preview'),'preview');
+ const s=numbers();assert.equal(fisch.metrics(s).eta,null);
+ const m=fisch.metrics({...s,first:354,since:s.read-1800000});
+ assert.equal(m.gain,2);assert.equal(m.perHour,4);assert.equal(m.eta,17);
+});
+test('Only a paired phone can read a fresh level and only the desktop can update it',async()=>{
+ const {pc,mobile,login}=await linked(),other=await login(),id=crypto.randomUUID();
+ assert.equal((await other.run('send',{id,actions:['fisch-level']})).status,410);
+ assert.equal((await mobile.run('send',{id,actions:['fisch-level','chrome']})).status,400);
+ assert.equal((await mobile.run('send',{id,actions:['fisch-level']})).status,200);
+ assert.deepEqual((await (await pc.run('poll')).json()).actions,['fisch-level']);
+ assert.equal((await (await pc.run('check',{id,step:1})).json()).proceed,true);
+ assert.equal((await (await pc.run('finish',{id,result:'level',afk:{...numbers(),level:357}})).json()).received,true);
+ const result=await (await mobile.run('status',{afk:{...numbers(),level:1}})).json();
+ assert.equal(result.state,'level');assert.equal(result.afk.level,357);
+});
+test('One encrypted preview goes to the right device and expires on consumption',async()=>{
+ const {pc,mobile,login}=await linked(),other=await login(),id=crypto.randomUUID(),k=await fisch.keys();
+ const jpeg=new Uint8Array(55000);jpeg.set([255,216,255,224]);
+ assert.equal((await mobile.run('send',{id,actions:['fisch-preview'],receiver:'invalid'})).status,403);
+ assert.equal((await mobile.run('send',{id,actions:['fisch-preview'],receiver:k.pub})).status,200);
+ const next=await (await pc.run('poll')).json();assert.equal(next.receiver,k.pub);
+ assert.equal((await (await pc.run('check',{id,step:1})).json()).proceed,true);
+ const picture=await fisch.seal(jpeg,next.receiver,id);
+ assert.equal((await pc.run('finish',{id,result:'picture',picture:{data:'bad'}})).status,400);
+ assert.equal((await (await pc.run('finish',{id,result:'picture',picture})).json()).received,true);
+ const status=await (await mobile.run('status')).json();assert.equal(status.state,'picture');assert.equal(status.picture,undefined);
+ assert.equal((await other.run('picture',{id,token:mobile.token})).status,404);
+ const reply=await (await mobile.run('picture',{id})).json();
+ const opened=await fisch.open(reply.picture,k.secret,id);
+ assert.ok(opened.startsWith('data:image/jpeg;base64,/9j/'));
+ assert.deepEqual(new Uint8Array(Buffer.from(opened.split(',')[1],'base64')),jpeg);
+ assert.equal((await mobile.run('picture',{id})).status,404);
+});
+test('An expired or disconnected preview cannot be collected, and a missing permission fails closed',async()=>{
+ const {pc,mobile,env}=await linked(),k=await fisch.keys(),id=crypto.randomUUID();
+ const message={id,actions:['fisch-preview'],receiver:k.pub};
+ await pc.run('poll',{afk:{...numbers(),preview:false}});
+ assert.equal((await mobile.run('send',message)).status,403);
+ await pc.run('poll',{afk:numbers()});await mobile.run('send',message);await pc.run('poll');await pc.run('check',{id,step:1});
+ const jpg=new Uint8Array(300);jpg.set([255,216,255]);
+ await pc.run('finish',{id,result:'picture',picture:await fisch.seal(jpg,k.pub,id)});
+ env.JARVIS_ACCOUNTS.prepare('UPDATE ultron_picture SET until=1').run();
+ assert.equal((await mobile.run('picture',{id})).status,404);
+ assert.equal(env.JARVIS_ACCOUNTS.prepare('SELECT * FROM ultron_picture').first(),null);
+ await mobile.run('disconnect');assert.equal((await mobile.run('status')).status,410);
+});
+test('Disconnect discards paired data even if a sealed preview was never collected',async()=>{
+ const {pc,mobile,env}=await linked(),id=crypto.randomUUID(),k=await fisch.keys();
+ await mobile.run('send',{id,actions:['fisch-preview'],receiver:k.pub});
+ await pc.run('poll');await pc.run('check',{id,step:1});
+ const jpg=new Uint8Array(250);jpg.set([255,216,255]);
+ await pc.run('finish',{id,result:'picture',picture:await fisch.seal(jpg,k.pub,id)});
+ const present=name=>!!env.JARVIS_ACCOUNTS.prepare('SELECT slot FROM ultron_'+name).first();
+ const slots=['stats','device','picture'];
+ assert.ok(slots.every(present));
+ assert.equal((await mobile.run('disconnect')).status,200);
+ assert.ok(!slots.some(present));
+});
+test('Only the signed-in owner can open a recent report. It never contains a picture or arbitrary strings',async()=>{
+ const {pc,mobile,env,login,call}=await linked();
+ const afk={...numbers(),secretName:'unknown',picture:'invalid'};
+ await mobile.run('disconnect');
+ assert.equal((await pc.run('saveAfk',{afk})).status,200);
+ const owner=await login(),r=await (await owner.run('recap')).json();assert.equal(r.afk.level,356);
+ assert.equal(r.afk.picture,undefined);assert.equal(r.afk.secretName,undefined);assert.equal(r.afk.preview,false);
+ assert.notEqual((await call('ultron',{token:owner.token,op:'recap'})).status,200);
+ await owner.run('clearAfk');assert.equal((await (await owner.run('recap')).json()).afk,null);
+ await pc.run('saveAfk',{afk});
+ env.JARVIS_ACCOUNTS.prepare('UPDATE ultron_recap SET until=1').run();
+ assert.equal((await (await owner.run('recap')).json()).afk,null);
+});

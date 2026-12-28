@@ -36,3 +36,19 @@
 .uMatches small{color:#d0c1c5;font-weight:400;margin-top:4px}
 .uGrid[hidden]{display:none}
 .uHeard{margin-top:12px;overflow-wrap:anywhere}
+
+.uDash:empty,.uPicture:empty{display:none}
+.uDash{margin:12px 0;line-height:1.45;font-size:.84rem}
+.uSummary{background:linear-gradient(115deg,#321c25,#191820);border:1px solid #653340;border-radius:14px;padding:13px 14px;color:#f1dadd}
+.uLabel{font:11px var(--mono);letter-spacing:.08em;display:flex;justify-content:space-between;gap:6px;color:#ffb5bb}
+.uLevel{font:34px var(--mono);margin-top:6px;color:#fff}.uLevel span{color:#d8b9c2;font-size:17px}
+.uSummary progress{display:block;width:100%;height:7px;accent-color:#f37387;margin:7px 0 10px}
+.uValues{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:8px 0}
+.uValues>div{background:#1c1921;border:1px solid #3b2b36;border-radius:11px;padding:9px 11px}
+.uValues span{display:block;color:#c8b9c3;font-size:.8rem}.uValues strong{font:17px var(--mono);color:#fff}
+.uNotice,.uWarning{color:#ffcf90;margin-top:8px}.uSnapshot{color:#e0c7d4;margin-top:7px}
+.uDash summary{cursor:pointer;padding:10px 0;color:#ffd5d8}.uDash details p{margin:6px 0}
+.uDash details small{color:#cbc1c3;font-size:.8rem}
+.uPicture{margin:12px 0}.uPicture img{display:block;width:100%;border-radius:10px;border:1px solid #5a4346}
+.uPicture button,.uRecap>button{width:100%;margin-top:9px}
+.uReadActions button{min-width:0}

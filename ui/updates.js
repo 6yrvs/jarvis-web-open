@@ -1,6 +1,13 @@
 // Put the newest web release first. Only include changes that have been verified.
 // Older entries remain accessible from the same update log.
 export const updates=[{
+ version:'1.17.2',date:'2026-12-28',
+ added:[
+  'Open ULTRON → Laptop for Fisch progress, recent sessions and goal alerts. With permission, one read-only report remains available for 24 hours after upload.',
+  'Ask for your level or request a single encrypted Roblox preview. Turn these on separately on your laptop. No continuous video or AI planning is required.'
+ ],
+ improving:['The Windows reader checks two versions of the same image. If the level is unclear, the last successful check remains dated.']
+},{
  version:'1.17.1',date:'2026-12-28',
  added:[
   'Type or speak commands from ULTRON → Laptop. Launch Fisch and Volleyball Legends by name, choose from public Roblox matches or paste a game link or place ID.',
