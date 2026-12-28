@@ -1,6 +1,12 @@
 // Put the newest web release first. Only include changes that have been verified.
 // Older entries remain accessible from the same update log.
 export const updates=[{
+ version:'1.18.3',date:'2026-12-28',
+ fixed:[
+  'JARVIS Desktop checks for a missing Windows helper even when the app is up to date. Check now can restore a verified copy for ULTRON and Fisch.',
+  'Fixed a download check that could leave the Windows helper missing after a restart. Fisch now distinguishes sign-in, connection, file and verification failures in its local log.'
+ ]
+},{
  version:'1.18.2',date:'2026-12-28',
  fixed:[
   'ULTRON Desktop reads the Windows helper response directly and retries a temporary startup check once. Start here waits up to 15 seconds for a manually opened Roblox Player.',
