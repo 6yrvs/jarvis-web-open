@@ -101,12 +101,12 @@ export function mount(root,env,outer,initial='',quickVoice=false){
   ['Build a budget','Create a sample three-month budget spreadsheet in pounds and add a task to check the costs.']
  ])samples.append(button(title,()=>{field.value=goal;field.focus()}));
  const list=make('ol','','opList'),actions=make('div','','opBar'),report=make('div','','opReport');
- const mic=button('Speak',()=>voice(false)),submit=button('Plan steps',prepare,'opBtn opMain'),run=button('Run steps',start,'opBtn opMain');
+ const mic=button('Speak',()=>voice(!!env.ultron)),submit=button('Plan steps',prepare,'opBtn opMain'),run=button('Run steps',start,'opBtn opMain');
  const pause=button('Pause',()=>{hold=true;state='pausing';draw('Pausing after this step…')});
  const stop=button('Stop',halt,'opBtn opStop'),reset=button('New goal',clear);
  const controls=make('div','','opBar');controls.append(mic,submit);
  const privacy=make('p','For local steps, enter a calculation like 18 * 7 or “Note: Review cash flow” on each line. Other goals, revisions and submitted voice clips go to Groq. Owner plans have no J.A.R.V.I.S. quota. Groq limits and charges still apply. Searches use Wikipedia and Bing News. Save downloads before closing.','opHint');
- const scope=make('p','Web Operator works inside J.A.R.V.I.S. For PC apps and window controls, use Operator in Windows.','opHint');
+ const scope=make('p',env.ultron?'Web tasks run here. Choose Laptop to control your linked computer.':'Web Operator works inside J.A.R.V.I.S. For PC apps and window controls, use Operator in Windows.','opHint');
  // Keep New goal away from Pause so a late click cannot discard a just-completed run.
  band.append(reset);actions.append(run,pause,stop);
  root.replaceChildren(band,intro,samples,list,report,actions,field,controls,privacy,scope);
@@ -127,6 +127,7 @@ export function mount(root,env,outer,initial='',quickVoice=false){
  function label(s){return labels[s.action]+(s.action==='timer'?' · '+s.text+' min':file(s)?' · '+s.title:'')}
  function draw(message,problem=false){
    if(outer.aborted)return;
+   env.busy?.(busy);
    const running=state==='running'||state==='pausing';
    const hasPlan=plan.length>0;
    band.classList.toggle('listening',!!recording);
@@ -253,5 +254,5 @@ export function mount(root,env,outer,initial='',quickVoice=false){
  field.onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();prepare()}};
  draw('Ready');
  if(quickVoice)voice(true);
- else field.focus();
+ else if(!env.ultron)field.focus();
 }

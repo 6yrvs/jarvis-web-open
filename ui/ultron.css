@@ -1,0 +1,28 @@
+.top #ultronOpen,.toolmenu [data-ultron]{color:#ffafa5;background:#2b151c;border:1px solid #773740}
+.top #ultronOpen{font:600 12px var(--mono);letter-spacing:1.1px;width:auto;padding:0 12px}
+.top #ultronOpen:hover,.toolmenu [data-ultron]:hover{color:#fff1eb;border-color:#f79189}
+@media(max-width:680px){.top:has(#ultronOpen) #operatorVoice,.top:has(#ultronOpen) #network{display:none}.top #ultronOpen{padding:0 8px}}
+@media(max-width:390px){.top:has(#ultronOpen) #releaseBadge{display:none}}
+#operator.ultronView{--ice:#ffb4aa;--trim:#4b3037;color:#fcefea}
+.uHead,.uRemote{border:1px solid #553039;border-radius:16px;padding:15px;background:radial-gradient(ellipse at 0 0,#351820,transparent 60%),#100f15}
+.uHead{display:flex;align-items:center;margin-bottom:14px;gap:6px}
+.uHead div{margin-right:auto;display:grid;gap:4px}
+.uHead strong{font-size:16px;letter-spacing:3px}
+.uHead small{font:12px var(--mono);letter-spacing:1px;color:#ef948a}
+#operator.ultronView .opBtn{color:#eddcda;background:#21191f;border:1px solid #52343e;min-height:44px;touch-action:manipulation}
+#operator.ultronView :is(.opMain,.uActions>.opBtn:first-child,[aria-pressed=true],.uSetup .opBtn),#operator.ultronView .opBtn:hover:enabled{color:#240f14;background:#ffafa6;border-color:#ffafa6}
+.ultronView .opModel,.ultronView .opSamples button{background:#301d24;border-color:#553741;color:#ffc7c1}
+.ultronView #operatorGoal{background:#141216;border-color:#54313b}
+.ultronView .opStatus,.ultronView .opHint,.ultronView .opIntro{color:#d0c1c5}
+.uStatus{font-size:1rem;font-weight:700;margin:0 0 12px;color:#ffc0ba}
+.uSetup p,.uHeard{margin:0 0 12px}
+.uSetup input{width:100%;border-radius:10px;padding:12px;background:#0c0c10;color:#fff;border:1px solid #71424a;font:18px var(--mono);letter-spacing:3px}
+.uSetup button{width:100%;margin:8px 0 0}
+.uActions{display:flex;align-items:stretch;gap:8px}
+.uActions button{min-width:0;flex:1;white-space:normal;padding:8px;font-size:14px}
+.uActions button:first-child{flex:1.5}
+.uGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.uGrid button{white-space:normal}
+.uHeard{color:#fff}
+@media(max-width:440px){.uHead,.uRemote{padding:10px}.uHead .opBtn,.uGrid .opBtn{padding:8px;font-size:14px}.uHead strong{font-size:14px;letter-spacing:2px}.uHead small{font-size:11px}}
+

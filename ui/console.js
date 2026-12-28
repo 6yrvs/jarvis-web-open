@@ -292,10 +292,12 @@ function studioCommand(q){
 
 let operatorJob;
 function closeOperator(){operatorJob?.abort();operatorJob=null}
-async function showOperator(initial='',voice=false){
+async function showOperator(initial='',voice=false,ultron=false){
  if(!operatorAllowed)return toast('Operator requires owner sign-in.');
  open('operator');
  const ac=operatorJob=new AbortController(),host=$('operator');
+ host.classList.toggle('ultronView',ultron);
+ if(ultron)$('panelTitle').textContent='ULTRON';
  host.textContent='Loading…';
  try{
    if(voice){
@@ -306,7 +308,7 @@ async function showOperator(initial='',voice=false){
    }
    const {mount}=await import('./operator.js');
    ac.signal.throwIfAborted();
-   mount(host,{
+   const context={
      api:api.api,capture:(...args)=>{clearTimeout(idleAudioTimer);return api.capture(...args)},release:()=>api.releaseAudio?.(),calc,sources:sourcePack,anchor,
      task:text=>{
        const result=localTasks('Add task '+text);
@@ -317,9 +319,15 @@ async function showOperator(initial='',voice=false){
        if(timer)throw Error('A timer is already running. Skip this step or end your current timer.');
        return startTimer(n);
      }
-   },ac.signal,initial,voice);
+   };
+   if(ultron){
+    const phone=await import('./ultron.js');
+    ac.signal.throwIfAborted();
+    await phone.mount(host,context,ac.signal,mount);
+   }else mount(host,context,ac.signal,initial,voice);
  }catch(e){if(!ac.signal.aborted)host.textContent='Operator could not load. Close this panel and try again.'}
 }
+for(const el of document.querySelectorAll('[data-ultron]'))el.onclick=()=>showOperator('',false,true);
 for(const el of document.querySelectorAll('[data-operator]'))el.onclick=()=>showOperator('',el.dataset.operator==='voice');
 function cancelTools(){
  closeOperator();
@@ -627,7 +635,7 @@ function renderActions(){
    ['Conversation history','recent chats drafts',()=>open('history','actions')],
    ['My tasks','to do list today',()=>open('tasks','actions')],
    ['Focus timer','study clock pause break',()=>open('focus','actions')],
-   ...(operatorAllowed?[['Operator','plan tasks run steps Groq',()=>showOperator()]]:[]),
+   ...(operatorAllowed?[['ULTRON','phone pair laptop controls',()=>showOperator('',false,true)],['Operator','plan tasks run steps Groq',()=>showOperator()]]:[]),
    ['Study mode','flashcards revision quiz',()=>studio('study')],
    ['Health check','issues help troubleshoot',()=>studio('health')],
    ['Deep research','compare evidence reports',()=>studio('research')],

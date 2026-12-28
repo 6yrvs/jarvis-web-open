@@ -17,13 +17,13 @@
       await jarvisVault.save('provider',next);
       return api('status');
     }
-    if((path==='session'||(path==='create'&&data?.kind==='operator'))&&
+    if((path==='ultron'||path==='session'||(path==='create'&&data?.kind==='operator'))&&
        (!jarvisVault.ownerSync||jarvisVault.guest||jarvisVault.memberId))throw Error('Operator requires owner sign-in.');
-    if(!['chat','speak','search','create','check','transcribe','usage','session'].includes(path))throw Error('Unknown command.');
+    if(!['chat','speak','search','create','check','transcribe','usage','session','ultron'].includes(path))throw Error('Unknown command.');
     const audio=data instanceof Blob;
     const headers={'Content-Type':audio?data.type:'application/json'};
     if(jarvisVault.memberId)headers['X-Jarvis-Member']=jarvisVault.memberId;
-    if(path!=='search'&&path!=='usage'&&path!=='session'){
+    if(path!=='ultron'&&path!=='search'&&path!=='usage'&&path!=='session'){
       const fish=path==='speak',key=fish?info.fish:info.groq;
       if(key){
         headers.Authorization='Bearer '+key;

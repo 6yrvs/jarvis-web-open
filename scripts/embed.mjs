@@ -43,7 +43,7 @@ export function build({origin='',voiceId=''}={}){
   rmSync('public',{recursive:true,force:true});mkdirSync('public');
   cpSync('ui','public',{recursive:true});
   const source=readFileSync('worker/index.js','utf8');
-  const guard=['private','members','shared','advisor'].map(name=>readFileSync('worker/'+name+'.inc','utf8')).join('\n');
+  const guard=['private','ultron','members','shared','advisor'].map(name=>readFileSync('worker/'+name+'.inc','utf8')).join('\n');
   // This URL is visible in the deployed UI. Never supply an access token here.
   const sourceRepo=new URL(process.env.JARVIS_SOURCE_URL||'https://github.com/6yrvs/jarvis-web-open');
   if(sourceRepo.protocol!=='https:'||sourceRepo.username||sourceRepo.password||sourceRepo.search||sourceRepo.hash)throw Error('Use a public HTTPS source URL without credentials, query or fragment.');
@@ -54,8 +54,8 @@ export function build({origin='',voiceId=''}={}){
     .replaceAll('__SOURCE_URL__',()=>sourceRepo.href.replaceAll('&','&amp;').replaceAll('"','&quot;'));
   writeFileSync('public/license.txt',readFileSync('LICENSE'));
   const ownerDashboard=page.slice(page.indexOf('<aside'),page.indexOf('</body>'));
-  const dashboard=ownerDashboard.replace(/^\s*<(?:button [^>\n]*data-operator\b[^\n]*<\/button>|section id="operator"[^\n]*<\/section>)[ \t]*$/gm,'');
-  if(dashboard.includes('data-operator')||dashboard.includes('id="operator"')||!ownerDashboard.includes('id="operatorOpen"'))throw Error('Check Operator controls');
+  const dashboard=ownerDashboard.replace(/^\s*<(?:button [^>\n]*data-(?:operator|ultron)\b[^\n]*<\/button>|section id="operator"[^\n]*<\/section>)[ \t]*$/gm,'');
+  if(dashboard.includes('data-ultron')||!ownerDashboard.includes('id="ultronOpen"')||dashboard.includes('data-operator')||dashboard.includes('id="operator"')||!ownerDashboard.includes('id="operatorOpen"'))throw Error('Check Operator controls');
   if(!dashboard.includes('id="core"')||!dashboard.includes('id="panel"'))throw Error('Check dashboard template');
   writeFileSync('public/index.html',page.replace(ownerDashboard,''));
   writeFileSync('public/_worker.js',source+'\nconst SITE_DEFAULTS='+JSON.stringify({origin,voiceId})+';\n'+guard+'\nconst FILE_SPECS='+JSON.stringify(specs)+';\nconst DASHBOARD='+JSON.stringify(dashboard)+';\nconst OWNER_DASHBOARD='+JSON.stringify(ownerDashboard)+';\n');

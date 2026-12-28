@@ -32,7 +32,7 @@ async function service(req,env){
    if(!['search','create','speak','check','transcribe','chat'].includes(op))return fail('Unknown guest tool.',404);
    return api(op,req,env);
  }
- if(path==='lock')return json({locked:true},200,{'Set-Cookie':makeCookie('')});
+ if(path==='lock'){await unlinkPhone(req,env);return json({locked:true},200,{'Set-Cookie':makeCookie('')})}
  const secret=env.JARVIS_PASSWORD;
  if(typeof secret!=='string'||secret.trim().length<14||secret.length>256)return fail('Owner sign-in is not configured. You can still continue as a guest.',503);
  const key=await getKey(secret);
@@ -51,6 +51,7 @@ async function service(req,env){
    return json({html:OWNER_DASHBOARD,mode:'owner',shared:available(req,env),voice:siteVoice(env),maxAge:lifetime},200,{'Set-Cookie':makeCookie(token+'.'+b64(tag))});
  }
  if(!await valid(req,key,origin))return fail('Unlock J.A.R.V.I.S. again.',401,{'X-Jarvis-Locked':'1'});
+ if(path==='ultron')return ultron(req,env,origin,key);
  if(path==='session')return json({ok:true});
  if(path==='owner-sync')return ownerSync(req,env,origin);
  if(path==='usage')return sharedUsage(req,env);

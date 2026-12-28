@@ -1,6 +1,13 @@
 // Put the newest web release first. Only include changes that have been verified.
 // Older entries remain accessible from the same update log.
 export const updates=[{
+ version:'1.17.0',date:'2026-12-28',
+ added:[
+  'Owners can open ULTRON from Home or Tools. Choose Web to plan tasks, take notes and create files with text or voice.',
+  'Choose Laptop and enter the code from ULTRON on Windows. Launch supported apps, adjust volume and control Spotify. Stop remaining steps or disconnect from either device.'
+ ],
+ improving:['Phone control needs an unlocked laptop with ULTRON running. The phone receives task status only.']
+},{
  version:'1.14.0',date:'2026-12-24',
  added:[
   'Owner accounts now have Voice Operator. Click the mic beside Operator, say your goal and pause. Groq turns your request into a plan. Review it before choosing Run steps.',

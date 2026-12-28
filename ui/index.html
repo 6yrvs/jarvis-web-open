@@ -9,6 +9,7 @@
 <link rel="preload" as="font" type="font/ttf" crossorigin href="/type/manrope.ttf">
 <link rel="stylesheet" href="/screen.css">
 <script type="module" src="/vault.js"></script>
+<link rel="stylesheet" href="./ultron.css">
 </head>
 <body class="locked">
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -93,6 +94,7 @@
     <button id="exitGuest" hidden title="End this guest session">Exit guest</button>
     <button id="timer" hidden title="Manage timer"></button>
     <div class="right">
+      <button type="button" id="ultronOpen" data-ultron title="ULTRON · Web and laptop">ULTRON</button>
       <button id="operatorOpen" type="button" data-operator aria-label="Operator" title="J.A.R.V.I.S. Operator"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m4 4 5 16 3-7 7-3Z M14 15l6 6M17 2v5m-2.5-2.5h5"/></svg><span>Operator</span></button>
       <button type="button" data-operator="voice" id="operatorVoice" aria-label="Voice Operator" title="Voice Operator · Speak once to plan with Groq. Review before running."><svg aria-hidden="true"><use href="#i-mic"/></svg></button>
       <button id="quick" data-panel="actions" title="Quick actions (Ctrl + K)" aria-label="Quick actions" aria-keyshortcuts="Control+k Meta+k"><svg><use href="#i-grid"/></svg><span>Quick actions</span><kbd>Ctrl K</kbd></button>
@@ -220,6 +222,7 @@
 <section id="studio" data-title="Assistant tools" hidden></section>
 <section id="library" data-title="Tools" hidden>
  <nav class="toolmenu">
+  <button type="button" data-ultron>ULTRON</button>
   <button type="button" data-operator><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m4 4 5 16 3-7 7-3Z M14 15l6 6M17 2v5m-2.5-2.5h5"/></svg>Operator</button>
  <button data-panel="search"><svg><use href="#i-web"/></svg>Search web</button>
  <button data-panel="files"><svg><use href="#i-doc"/></svg>Create file</button>
