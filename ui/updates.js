@@ -1,6 +1,13 @@
 // Put the newest web release first. Only include changes that have been verified.
 // Older entries remain accessible from the same update log.
 export const updates=[{
+ version:'1.17.1',date:'2026-12-28',
+ added:[
+  'Type or speak commands from ULTRON → Laptop. Launch Fisch and Volleyball Legends by name, choose from public Roblox matches or paste a game link or place ID.',
+  'See the state of the Xternal app you authorised in Windows. Start, stop or restart that app from a paired phone. Unattended recovery is an optional desktop setting.'
+ ],
+ improving:['A Roblox window confirms the player opened. The game and any account prompts still need checking.']
+},{
  version:'1.17.0',date:'2026-12-28',
  added:[
   'Owners can open ULTRON from Home or Tools. Choose Web to plan tasks, take notes and create files with text or voice.',

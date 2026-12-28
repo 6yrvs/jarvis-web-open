@@ -90,3 +90,40 @@ test('Spoken laptop controls resolve only whole supported commands',()=>{
  assert.deepEqual(controls('Please launch GeForce NOW, then play Spotify'),['geforce','play']);
  for(const q of ['Do not open Chrome','Open Chrome then type something','Close Roblox','pause music and open chrome and open discord and open calculator','open https://example.org','open constructor',''])assert.deepEqual(controls(q),[]);
 });
+import {robloxTools as games} from '../public/roblox.js';
+test('Game names and supported public links reduce to fixed place IDs. No private links or executable arguments',()=>{
+ for(const s of ['Join Fisch','play fish on Roblox','join https://www.roblox.com/games/16732694052/Fisch'])assert.equal(games.intent(s).id,'16732694052');
+ assert.equal(games.intent('Join Volleyball Legends').id,'73956553001240');
+ assert.deepEqual(games.intent('ULTRON, can you start my macro?'),{kind:'watch',value:'start'});
+ for(const s of ['join https://abc.invalid/1','join https://www.roblox.com/games/2/?privateServerLinkCode=1234','join 0000','join 1&x','join data://123','join sk-demo012345'])assert.equal(games.intent(s).kind,'invalid');
+ for(const s of ['0','00','01','1;',' 5','1?','./app.exe',2,{},null])assert.equal(games.place(s),false);
+});
+test('Public search is bounded to game entries, de-duplicates and resolves universe IDs with a fixed endpoint',async()=>{
+ const urls=[];
+ const rows=await games.search('My Game',null,async (url,opts)=>{
+  urls.push(url);assert.equal(opts.credentials,'omit');assert.equal(opts.redirect,'error');
+  return Response.json(urls.length===1?{searchResults:[{contentGroupType:'User',contents:[{name:'User',placeId:5}]},{contentGroupType:'Game',contents:[{name:'A',rootPlaceId:123},{name:'A',placeId:123},{name:'Ad',isSponsored:true,placeId:1},{name:'B',universeId:73},{placeId:'1?foo',name:'Bad'}]}]}:{data:[{id:73,rootPlaceId:127,name:'B',creator:{name:'Creator'}}]});
+ });
+ assert.equal(new URL(urls[0]).hostname,'apis.roblox.com');assert.equal(urls[1],'https://games.roblox.com/v1/games?universeIds=73');
+ assert.deepEqual(rows,[{id:'123',name:'A',creator:''},{id:'127',name:'B',creator:'Creator'}]);
+});
+test('New fixed actions require an upgraded paired desktop and a fresh phone. Coarse health never exposes file names or counters',async()=>{
+ const a=await setup();await a.link();
+ assert.equal((await a.phone.run('send',{id:crypto.randomUUID(),actions:['watch-start']})).status,409);
+ const f=fixture(),pc=await f.login(),phone=await f.login(),other=await f.login(),code='57412389';
+ assert.equal((await pc.run('begin',{code,watch:'setup'})).status,200);
+ assert.equal((await (await phone.run('pair',{code})).json()).watch,'setup');
+ assert.equal((await other.run('search',{token:phone.token,query:'Example'})).status,410);
+ assert.equal((await other.run('send',{token:phone.token,id:crypto.randomUUID(),actions:['watch-stop']})).status,410);
+ for(const actions of [['watch-start','chrome'],['join-123','join-2'],['join-3&x'],['watch-F1'],['leave-word'],['watch-restart','watch-stop']]){
+  assert.equal((await phone.run('send',{actions,id:crypto.randomUUID()})).status,400);
+ }
+ const id=crypto.randomUUID();assert.equal((await phone.run('send',{id,actions:['watch-start']})).status,200);
+ assert.deepEqual((await (await pc.run('poll',{watch:'ready'})).json()).actions,['watch-start']);
+ assert.equal((await (await pc.run('check',{id,step:1})).json()).proceed,true);
+ assert.equal((await (await pc.run('finish',{id,result:'monitor',watch:'observing'})).json()).received,true);
+ assert.equal((await (await phone.run('status')).json()).watch,'observing');
+ await pc.run('poll',{watch:'active',counts:[5,7],file:'Main.ahk'});
+ await pc.run('poll',{watch:'C:/Main.ahk'});
+ assert.deepEqual(await (await phone.run('status')).json(),{linked:true,watch:'active',id,state:'monitor',total:1,step:1});
+});

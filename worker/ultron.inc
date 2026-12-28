@@ -1,5 +1,6 @@
 // This route is reached only after owner cookie and same-origin validation.
 // A single slot holds fixed action IDs and coarse outcomes, never desktop content.
+const watchStates=new Set(['setup','ready','starting','observing','active','idle','uncertain','recovering','attention','offline','stopped','limit','paused','failed']);
 const phoneReady=new WeakSet();
 const phoneActions=new Set(['chrome','roblox','discord','calculator','notepad','word','excel','powerpoint','spotify','edge','steam','geforce','up','down','play','pause']);
 const phoneId=s=>typeof s==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(s);
@@ -34,10 +35,16 @@ async function ultron(req,env,origin,key){
  const desktop='slot=1 AND laptop=? AND host=? AND expires>? AND seen>?';
  const mobile='slot=1 AND mobile=? AND handset=? AND expires>? AND seen>?';
  const args=[hash,device,now,stale];
- const summary=r=>json({linked:!!r.mobile,id:r.job,state:r.state,step:r.step,total:r.total});
+ const watch=watchStates.has(b.watch)?b.watch:null;
+ const record=async()=>{
+  if(watch)await db.prepare("INSERT OR REPLACE INTO ultron_device(slot,host,watch) SELECT 1,host,? FROM ultron_pair WHERE "+desktop).bind(watch,...args).run();
+ };
+ const deviceState=r=>first("SELECT watch FROM ultron_device WHERE slot=1 AND host=?",r.host);
+ const summary=r=>json({...(r.watch?{watch:r.watch}:{}),linked:!!r.mobile,id:r.job,state:r.state,step:r.step,total:r.total});
  try{
   if(!phoneReady.has(db)){
    await db.prepare("CREATE TABLE IF NOT EXISTS ultron_pair (slot INTEGER PRIMARY KEY CHECK(slot=1), laptop TEXT NOT NULL,host TEXT NOT NULL, mobile TEXT,handset TEXT,pin TEXT,attempts INTEGER DEFAULT 0,seen INTEGER,expires INTEGER,ceiling INTEGER,job TEXT,actions TEXT,state TEXT DEFAULT 'idle',sent INTEGER DEFAULT 0,step INTEGER DEFAULT 0,total INTEGER DEFAULT 0)").run();
+   await db.prepare("CREATE TABLE IF NOT EXISTS ultron_device(slot INTEGER PRIMARY KEY CHECK(slot=1), host TEXT NOT NULL, watch TEXT NOT NULL)").run();
    phoneReady.add(db);
   }
   if(op==='begin'||op==='pair'){
@@ -47,10 +54,11 @@ async function ultron(req,env,origin,key){
    if(op==='begin'){
     // A different active laptop must be disconnected locally first.
     const row=await first('INSERT INTO ultron_pair(slot,laptop,host,pin,seen,expires,ceiling) VALUES(1,?,?,?,?,?,?) ON CONFLICT(slot) DO UPDATE SET laptop=excluded.laptop,host=excluded.host,pin=excluded.pin,seen=excluded.seen,expires=excluded.expires,ceiling=excluded.ceiling,mobile=NULL,handset=NULL,attempts=0,job=NULL,actions=NULL,state=\'idle\',step=0,total=0,sent=0 WHERE expires<=? OR seen<=? OR laptop=? RETURNING slot',hash,device,pin,now,Math.min(end,now+120000),end,now,stale,hash);
+    if(row)await record();
     return row?json({waiting:true}):busy();
    }
    const linked=await first('UPDATE ultron_pair SET mobile=?,handset=?,pin=NULL,ceiling=min(ceiling,?),expires=min(ceiling,?,?) WHERE slot=1 AND mobile IS NULL AND laptop<>? AND pin=? AND expires>? AND seen>? AND attempts<5 RETURNING *',hash,device,end,end,now+900000,hash,pin,now,stale);
-   if(linked)return summary(linked);
+   if(linked)return summary({...linked,...await deviceState(linked)});
    await db.prepare('UPDATE ultron_pair SET attempts=attempts+1,expires=CASE WHEN attempts>=4 THEN 0 ELSE expires END WHERE mobile IS NULL AND expires>? AND laptop<>?').bind(now,hash).run();
    return fail('Code incorrect or expired. Check Phone on your laptop.',403);
   }
@@ -61,6 +69,7 @@ async function ultron(req,env,origin,key){
   if(op==='poll'){
    let r=await first('SELECT * FROM ultron_pair WHERE '+desktop,...args);
    if(!r)return gone();
+   if(watch)await record();
    if(r.state==='queued'){
     const next=await first("UPDATE ultron_pair SET seen=?,state=CASE WHEN sent>? THEN 'working' ELSE 'expired' END, actions=CASE WHEN sent>? THEN actions ELSE NULL END WHERE "+desktop+" AND job=? AND state='queued' RETURNING *",now,now-12000,now-12000,...args,r.job);
     if(next?.state==='working')return json({linked:true,id:next.job,actions:next.actions.split(',')});
@@ -71,18 +80,34 @@ async function ultron(req,env,origin,key){
    }
    return json({linked:!!r.mobile});
   }
+  if(op==='search'){
+   const pair=await first('SELECT host FROM ultron_pair WHERE '+mobile,...args);
+   if(!pair)return gone();
+   if(!await deviceState(pair))return fail('Update your laptop to v1.17.1 and pair again.',409);
+   if(limited('game:'+device,'search'))return fail('Please wait a minute before searching again.',429);
+   if(!robloxTools.game(b.query)?.query)return fail('Enter a game name.');
+   try{return json({games:await robloxTools.search(b.query,req.signal)})}
+   catch{return fail('Search unavailable. Use the place ID or a public Roblox game link.',502)}
+  }
   if(op==='status'){
    const r=await first('SELECT * FROM ultron_pair WHERE '+mobile,...args);
    if(!r)return gone();
+   r.watch=(await deviceState(r))?.watch;
    if(r.state==='queued'&&r.sent<=now-12000){
     const expired=await first("UPDATE ultron_pair SET state='expired',actions=NULL WHERE "+mobile+" AND job=? AND state='queued' RETURNING *",...args,r.job);
-    if(expired)return summary(expired);
+    if(expired)return summary({...expired,watch:r.watch});
    }
    return summary(r);
   }
   if(!phoneId(id))return fail('Invalid task.');
   if(op==='send'){
-   if(!Array.isArray(actions)||!actions.length||actions.length>3||actions.some(a=>!phoneActions.has(a)))return fail('Choose up to three laptop controls.');
+   if(!Array.isArray(actions)||!actions.length||actions.length>3||actions.some(a=>!phoneActions.has(a)&&!robloxTools.phone(a)))return fail('Choose up to three laptop controls.');
+   if(actions.some(robloxTools.phone)){
+    if(actions.length>1)return fail('Send a single game, macro or close request.');
+    const pair=await first('SELECT host FROM ultron_pair WHERE '+mobile,...args);
+    if(!pair)return gone();
+    if(!await deviceState(pair))return fail('Update your laptop to v1.17.1 and pair again.',409);
+   }
    const row=await first("UPDATE ultron_pair SET state='queued',job=?,actions=?,total=?,step=0,sent=?,expires=min(ceiling,?) WHERE "+mobile+" AND state NOT IN ('queued','working') AND (job IS NULL OR job<>?) AND sent<=? RETURNING *",id,actions.join(','),actions.length,now,now+900000,...args,id,now-1500);
    return row?summary(row):busy();
   }
@@ -94,8 +119,9 @@ async function ultron(req,env,origin,key){
    const row=await first("UPDATE ultron_pair SET seen=?,step=? WHERE "+desktop+" AND job=? AND state='working' AND total>=? AND step=? AND sent>? RETURNING slot",now,b.step,...args,id,b.step,b.step-1,now-(b.step===1?20000:60000));
    return json({proceed:!!row});
   }
-  if(op==='finish'&&['verified','sent','blocked','failed','busy','stopped'].includes(result)){
+  if(op==='finish'&&['joinSent','playerSeen','monitor','needsSetup','localOnly','verified','sent','blocked','failed','busy','stopped'].includes(result)){
    const row=await first("UPDATE ultron_pair SET state=?,seen=?,actions=NULL WHERE "+desktop+" AND job=? AND state='working' RETURNING slot",result,now,...args,id);
+   if(row&&watch)await record();
    return json({received:!!row});
   }
   return fail('Unknown control.');

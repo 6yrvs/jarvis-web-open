@@ -26,3 +26,13 @@
 .uHeard{color:#fff}
 @media(max-width:440px){.uHead,.uRemote{padding:10px}.uHead .opBtn,.uGrid .opBtn{padding:8px;font-size:14px}.uHead strong{font-size:14px;letter-spacing:2px}.uHead small{font-size:11px}}
 
+
+.uCommand{display:flex;gap:8px;margin:0 0 10px}
+.uCommand input{flex:1;min-width:0;font:inherit;font-size:16px;color:#fff;padding:12px;border:1px solid #71424a;border-radius:11px;background:#0b0a10}
+#operator.ultronView .uCommand .opBtn{background:#54202a;border-color:#9f4d5a}
+.uHealth{color:#ffc8c3;font-weight:650;margin-bottom:10px;line-height:1.4}
+.uFisch{margin:14px 0;border-block:1px solid #472730;padding:14px 0}
+.uMatches button{display:flex;flex-direction:column;align-items:start;text-align:left;white-space:normal;overflow-wrap:anywhere;margin-top:8px;width:100%}
+.uMatches small{color:#d0c1c5;font-weight:400;margin-top:4px}
+.uGrid[hidden]{display:none}
+.uHeard{margin-top:12px;overflow-wrap:anywhere}
