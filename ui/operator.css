@@ -31,3 +31,5 @@
 
 .opBand.listening .opModel{color:#041619;background:var(--ice);white-space:nowrap}
 .opBand.listening .opStatus{color:var(--ice);font-weight:600}
+
+#panel #operatorGoal{resize:none;white-space:pre-wrap;overflow-wrap:anywhere;overflow-x:hidden;overflow-y:auto;max-height:max(94px,min(220px,36dvh));scrollbar-width:thin}

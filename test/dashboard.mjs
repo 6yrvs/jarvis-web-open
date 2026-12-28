@@ -48,7 +48,7 @@ async function dashboard(ownerSync,memberId='',releasePrefs,keepWelcome=false){
    querySelectorAll:q=>q==='#inside>section'?sections:q==='[data-panel]'?buttons.filter(b=>b.dataset.panel):q==='[data-min]'?buttons.filter(b=>b.dataset.min):[],
    querySelector:()=>null,addEventListener:(k,f)=>listeners[k]=f,
  };
- const env=vm.createContext({document,console,crypto,AbortController,Blob,URL:class extends URL{static createObjectURL(b){env.result=b;return 'blob:test'}static revokeObjectURL(){}},setTimeout(){},clearTimeout(){},setInterval(){},clearInterval(){},matchMedia:()=>({matches:false}),navigator:{onLine:true},innerWidth:1300,addEventListener:(k,f)=>listeners[k]=f,confirm:()=>true,
+ const env=vm.createContext({document,console,crypto,AbortController,Blob,URL:class extends URL{static createObjectURL(b){env.result=b;return 'blob:test'}static revokeObjectURL(){}},setTimeout(){},clearTimeout(){},setInterval(){},clearInterval(){},matchMedia:()=>({matches:false}),navigator:{onLine:true},innerWidth:1300,innerHeight:750,TextEncoder,addEventListener:(k,f)=>listeners[k]=f,confirm:()=>true,
   orbit:{motion(){},show(){},active(){},level(){}},
   jarvis:{async api(k){calls.push(k);return {groq:true,fish:false}},setVolume(){},turns:()=>[],async stream(data,s,write){calls.push('stream');write('AI response')}},
   jarvisFormat:(el,t)=>{el.textContent=t},jarvisVault:{guest:!ownerSync&&!memberId,ownerSync,memberId,read:(k,d)=>k==='releasePrefs'&&releasePrefs?releasePrefs:d,async save(k,v){saved.set(k,structuredClone(v))}}});
@@ -265,4 +265,38 @@ test('The dotted brand appears in the gate and conversation, and both command sp
  assert.match($('feed').textContent,/Read a chapter/);
  assert.match($('feed').textContent,/Write a summary/);
  assert.deepEqual(calls,['status']);
+});
+
+test('Multiline composer keeps paragraphs, protects shortcuts and sends a long plan exactly once',async()=>{
+ const {env,$,submit}=await dashboard();
+ assert.doesNotMatch(html.match(/<textarea id="query"[^>]*>/)[0],/maxlength/i);
+ const field=$('query'),calls=[];
+ env.jarvis.turns=(_,q)=>[{role:'user',content:q}];
+ env.jarvis.stream=async(d,s,write)=>{calls.push(d.messages.at(-1).content);write('Ready')};
+ const q='Add task test notes\n\n'+'line with detail 🚀\n'.repeat(700)+'LAST';
+ field.scrollHeight=500;field.oninput();assert.equal(field.style.height,'192px');
+ field.value=q;let submits=0;$('bar').requestSubmit=()=>submits++;
+ for(const flags of [{shiftKey:true},{repeat:true},{isComposing:true},{}])field.onkeydown({...event,key:'Enter',...flags});
+ assert.equal(submits,1);await submit(q);
+ assert.deepEqual(calls,[q]);assert.equal(field.value,'');
+});
+test('Long plans visit every section, retain Unicode and restore the full draft on interruption',async()=>{
+ const {env,$,submit}=await dashboard();
+ const ui=env.jarvis;
+ vm.runInContext(src('engine.js'),env);env.jarvis=ui;
+ const input='x'.repeat(17999)+'🚀\n'+'Compact notes.\n'.repeat(3500)+'LAST LINE';
+ const parts=[];
+ ui.turns=(_,q)=>[{role:'user',content:q}];
+ ui.stream=async(d,s,write)=>{
+  const prompt=d.messages.at(-1).content;
+  parts.push(prompt);write('Notes '+parts.length);
+ };
+ await submit(input);
+ assert.match(parts.pop(),/^Answer the user once/);
+ assert(parts.length>2&&parts.every(p=>p.length<=20000&&p.isWellFormed()));
+ assert.equal(parts.map(p=>p.slice(p.indexOf('\n\n')+2)).join(''),input);
+ let reads=0;
+ ui.stream=async(d,s,write)=>{reads++;if(reads===2)throw Error('Disconnected');write('Notes')};
+ await submit(input);
+ assert.equal(reads,2);assert.equal($('query').value,input);
 });

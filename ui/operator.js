@@ -1,8 +1,8 @@
 // On-demand web Operator. A plan is validated in full before any step becomes runnable.
 const labels={task:'Add task',timer:'Start focus timer',search:'Search the web',calculate:'Calculate',note:'Draft a note',docx:'Make a Word document',pptx:'Make a PowerPoint',xlsx:'Make a spreadsheet'};
-const privateText=/\b(?:gsk_|sk[-_]|tvly-|ek-fish-|ghp_|github_pat_|pk_)[\w.~+-]{6,}|\b(?:password|passcode|api key|security code|secret|pin code|bearer|recovery phrase|access token)\b|[\w.+-]+@[\w.-]+\.|[\x00-\x08\x0b-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/i;
+const privateText=/\b(?:gsk_|sk[-_]|tvly-|ek-fish-|ghp_|github_pat_|pk_)[\w.~+-]{6,}|\b(?:password|passcode|api key|security code|secret|pin code|bearer|recovery phrase|access token)\b|[\w.+-]{1,128}@[\w.-]+\.|[\x00-\x08\x0b-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/i;
 const check=(ok,note='I couldn’t make a supported plan. Try a smaller goal.')=>{if(!ok)throw Error(note)};
-const safe=(s,len)=>typeof s==='string'&&s.trim()&&s.length<=len&&!privateText.test(s);
+const safe=(s,len=Infinity)=>typeof s==='string'&&s.trim()&&s.length<=len&&!privateText.test(s);
 const file=s=>['docx','xlsx','pptx'].includes(s.action);
 function shape({action,title,text}){
  const lines=text.split('\n').map(s=>s.trim()).filter(Boolean);
@@ -91,15 +91,19 @@ export function mount(root,env,outer,initial='',quickVoice=false){
  const urls=[];
  const band=make('div','','opBand'),tag=make('span','GROQ','opModel'),status=make('span','Ready','opStatus');
  status.setAttribute('role','status');band.append(tag,status);
- const intro=make('p','Describe a goal. Review the steps before anything runs.','opIntro');
- const field=make('textarea');field.value=initial;field.rows=3;field.maxLength=1650;field.id='operatorGoal';
+ const intro=make('p','Describe a goal. Shift + Enter adds a line. Review the steps before anything runs.','opIntro');
+ const field=make('textarea');field.value=initial;field.rows=3;field.wrap='soft';field.setAttribute('aria-keyshortcuts','Shift+Enter');
+ const fit=()=>{field.style.height='auto';field.style.height=Math.min(field.scrollHeight+2,220)+'px'};
+ field.oninput=fit;
+ window.addEventListener('resize',fit,{signal:outer});
+ field.id='operatorGoal';
  field.setAttribute('aria-label','Operator instructions');
  const samples=make('div','','opSamples');
  for(const [title,goal] of [
   ['Revision session','Add two tasks to revise cash flow, make a short revision guide in Word and start a 25-minute timer.'],
   ['Prepare a pitch','Draft a four-slide PowerPoint pitch for a local gaming café and add a task to practise presenting it.'],
   ['Build a budget','Create a sample three-month budget spreadsheet in pounds and add a task to check the costs.']
- ])samples.append(button(title,()=>{field.value=goal;field.focus()}));
+ ])samples.append(button(title,()=>{field.value=goal;fit();field.focus()}));
  const list=make('ol','','opList'),actions=make('div','','opBar'),report=make('div','','opReport');
  const mic=button('Speak',()=>voice(!!env.ultron)),submit=button('Plan steps',prepare,'opBtn opMain'),run=button('Run steps',start,'opBtn opMain');
  const pause=button('Pause',()=>{hold=true;state='pausing';draw('Pausing after this step…')});
@@ -134,7 +138,7 @@ export function mount(root,env,outer,initial='',quickVoice=false){
    tag.textContent=recording?'MIC ON':tag.textContent==='MIC ON'?'GROQ':tag.textContent;
    status.textContent=message;status.classList.toggle('warn',problem);
    intro.hidden=samples.hidden=!!finished.length||hasPlan||busy;
-   field.hidden=controls.hidden=running||state==='done';
+   field.hidden=controls.hidden=running||state==='done';if(!field.hidden&&field.value!==field.lastSized){fit();field.lastSized=field.value}
    field.disabled=busy;field.placeholder=hasPlan?'Change the remaining steps…':'What would you like me to do?';
    mic.disabled=busy&&!recording;mic.textContent=recording?'Finish speaking':'Speak';
    submit.disabled=busy;submit.textContent=state==='planning'?'Planning…':hasPlan?'Revise plan':'Plan steps';
@@ -179,7 +183,7 @@ export function mount(root,env,outer,initial='',quickVoice=false){
      if(!blob)throw Error('No speech detected. Try again.');
      const {text}=await env.api('transcribe',blob,ac.signal);ac.signal.throwIfAborted();
      check(typeof text==='string'&&text.trim(),'No speech detected. Try again.');
-     check(text.length<=field.maxLength,'Try a shorter instruction.');
+
      if(direct){
        if(/^(stop|cancel|never mind|stop listening|cancel operator)[.!?]*$/i.test(text.trim()))return halt();
        field.value=text.trim();busy=false;job=null;
@@ -192,13 +196,15 @@ export function mount(root,env,outer,initial='',quickVoice=false){
  async function prepare(){
    if(busy)return;
    const goal=field.value.trim();
-   if(!safe(goal,1650))return draw('Use a short goal without sensitive details.',true);
-   const prompt=JSON.stringify({goal,remaining:plan,completed:finished.length});
-   if(prompt.length>6000)return draw('Shorten the correction or skip a step first.',true);
-   const local=!plan.length&&localSteps(goal,env.calc);
+   if(!safe(goal))return draw('Enter a goal without sensitive details.',true);
+   const local=!plan.length&&goal.length<=1650&&localSteps(goal,env.calc);
    tag.textContent=local?'LOCAL':'GROQ';
    const ac=job=new AbortController();busy=true;state='planning';draw(local?'Checking steps…':'Planning with Groq…');
    try{
+     const instruction=local||goal.length<=16000?goal:await env.prepareText(goal,ac.signal,note=>draw(note),16000);
+     ac.signal.throwIfAborted();
+     const prompt=JSON.stringify({goal:instruction,remaining:plan,completed:finished.length});
+     check(prompt.length<=36000,'The combined plan is too large. Clear completed steps and retry.');
      const steps=local||(await env.api('create',{kind:'operator',prompt},ac.signal)).draft?.steps;
      const next=await validate(steps,env.calc,goal);ac.signal.throwIfAborted();
      check(finished.length+next.length<=16,'Start a new goal to add more steps.');
@@ -251,7 +257,7 @@ export function mount(root,env,outer,initial='',quickVoice=false){
    }catch(e){if(!signal.aborted){busy=false;state='failed';draw(e.message,true)}}
    finally{if(job===ac)job=null}
  }
- field.onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();prepare()}};
+ field.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!e.repeat)prepare()}};
  draw('Ready');
  if(quickVoice)voice(true);
  else if(!env.ultron)field.focus();

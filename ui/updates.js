@@ -1,6 +1,13 @@
 // Put the newest web release first. Only include changes that have been verified.
 // Older entries remain accessible from the same update log.
 export const updates=[{
+ version:'1.18.1',date:'2026-12-28',
+ added:[
+  'Paste a whole plan into J.A.R.V.I.S. or ULTRON. The message box grows as you type, then scrolls vertically. Shift + Enter adds a line and Enter sends.',
+  'Very long messages use extra AI requests to summarise sections before combining the answer. You can stop while it reads.',
+  'Laptop controls move long plans into Web for review before any steps can run.'
+ ]
+},{
  version:'1.18.0',date:'2026-12-28',
  added:[
   'Pair a Windows 1.18.0 session to use Start overnight. The laptop opens Fisch if Roblox is closed, then checks Xternal for an equipped rod.',

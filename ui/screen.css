@@ -91,7 +91,7 @@ body[data-phase=think] #core:after{animation-duration:1.8s}
 #send svg{margin:-1px 2px 0 0;stroke-width:1.95}
 #bar #send:hover,.primary:hover{box-shadow:0 0 23px #2bfbff46;color:#01191f;background:#88fcff}
 #bar .split{margin:0 7px 0 4px;background:#284151;height:24px}
-#query{min-width:0;flex:1;line-height:24px;padding:0;margin:0;resize:none;background:none;max-height:120px;border:0;outline:none;font-size:1rem;letter-spacing:.02em;scrollbar-width:thin}
+#query{min-width:0;flex:1;line-height:24px;padding:0;margin:0;resize:none;background:none;max-height:192px;white-space:pre-wrap;overflow-wrap:anywhere;overflow-x:hidden;overflow-y:auto;border:0;outline:none;font-size:1rem;letter-spacing:.02em;scrollbar-width:thin}
 ::placeholder{color:#839cb2;opacity:1}
 #holding{display:flex;align-items:center;gap:10px;background:#0b2434;font-size:.875rem;border-radius:12px;margin:0 24px 9px;padding:7px 12px;max-width:90%;width:max-content}
 #holding span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -421,3 +421,8 @@ body.locked>aside,body.locked>main,body.locked>#toast{display:none}
 }
 @media(max-width:620px){.top:has(#operatorVoice) #clock{display:none}}
 @media(max-width:430px){.top:has(#operatorVoice) #network span{display:none}}
+
+#bar.expanded{align-items:flex-end;border-radius:24px}
+#bar.expanded #query{margin-block:5px}
+#bar.expanded .split{margin-bottom:10px}
+@media(max-height:620px){#dock:has(#bar.expanded) .actions{display:none}}

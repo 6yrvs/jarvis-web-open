@@ -48,10 +48,29 @@ export async function mount(root,env,signal,operator){
  const heard=node('p','','uHeard');
  for(const [id,name] of Object.entries(names))grid.append(button(name,()=>send([id])));
  const bar=node('div','','uActions');bar.append(speak,stop,disconnect);
- const form=node('form','','uCommand'),input=node('input'),submit=button('Send');
- input.autocomplete='off';input.maxLength=400;input.placeholder='Join Fisch or open Chrome';input.setAttribute('aria-label','Laptop command');
+ const form=node('form','','uCommand'),input=node('textarea'),submit=button('Send');
+ input.autocomplete='off';input.rows=1;input.wrap='soft';input.placeholder='Join Fisch or open Chrome';input.setAttribute('aria-label','Laptop command');
  submit.type='submit';form.append(input,submit);
- form.onsubmit=e=>{e.preventDefault();if(input.value.trim())void dispatch(input.value.trim())};
+ function fit(){
+  input.style.height='auto';input.style.height=Math.min(input.scrollHeight+2,196)+'px';
+ }
+ window.addEventListener('resize',fit,{signal});
+ input.onkeydown=e=>{
+  if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!e.repeat)form.requestSubmit()}
+ };
+ form.onsubmit=e=>{
+  e.preventDefault();const value=input.value.trim();if(!value||pending||job||mic)return;
+  if(value.length>400||value.includes('\n')){
+   const previous=local.querySelector('#operatorGoal');
+   if(previous?.value.trim()||previous?.hidden)return draw('Open Web and finish or clear your previous plan first. Your draft is here.');
+   choose(false);
+   const field=local.querySelector('#operatorGoal');
+   if(field){field.value=input.value;field.dispatchEvent(new Event('input'));field.focus();input.value='';fit()}
+   else choose(true);
+   return;
+  }
+  void dispatch(value);
+ };
  const results=node('div','','uMatches'),extra=node('div','','uFisch'),health=node('div','','uHealth'),row=node('div','','uGrid');
  const join=button('Join Fisch',()=>dispatch('Join Fisch')),leave=button('Close Roblox',()=>dispatch('Close Roblox'));
  let mode='';
@@ -175,8 +194,9 @@ export async function mount(root,env,signal,operator){
   if(!on){clearPicture();if(mic)cancelMic()}
   clearTimeout(timer);inLaptop=on;local.hidden=on;remote.hidden=!on;
   web.setAttribute('aria-pressed',String(!on));laptop.setAttribute('aria-pressed',String(on));
-  if(on){draw(token?'Checking link…':'Pair your laptop');if(token)void refresh()}
+  if(on){draw(token?'Checking link…':'Pair your laptop');if(token)void refresh();fit()}
   else if(!started){started=true;operator(local,{...env,ultron:true,busy:on=>{laptop.disabled=on}},signal)}
+  if(!on)local.querySelector('#operatorGoal')?.dispatchEvent(new Event('input'));
  }
  function draw(message){
   if(signal.aborted)return;
@@ -250,7 +270,7 @@ export async function mount(root,env,signal,operator){
   results.replaceChildren();
   const reading=fisch.intent(text);
   if(reading==='report'){
-   input.value='';last='Fisch session report';
+   input.value='';fit();last='Fisch session report';
    if(!afk){draw('Open Fisch → Level reader on the laptop.');schedule();return}
    showHistory=true;digest='';return refresh();
   }
@@ -283,10 +303,10 @@ export async function mount(root,env,signal,operator){
   finally{pending=false;schedule()}
  }
  window.addEventListener('jarvis-lock',eraseStats,{signal});
- input.oninput=()=>results.replaceChildren();
+ input.oninput=()=>{results.replaceChildren();fit()};
  function send(actions,title,receiver){
   if(!inLaptop||!token||job||pending||mic||document.hidden||signal.aborted)return;
-  last=title||actions.map(a=>names[a]||actionLabel[a]).join(' → ');input.value='';results.replaceChildren();
+  last=title||actions.map(a=>names[a]||actionLabel[a]).join(' → ');input.value='';fit();results.replaceChildren();
   root.parentElement.scrollTop=0;
   const id=crypto.randomUUID();if(receiver&&keypair)keypair.id=id;
   return change('send',{id,actions,...(receiver?{receiver}:{})});

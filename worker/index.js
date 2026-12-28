@@ -145,7 +145,7 @@ async function api(path,req,env,ownerSession=false){
   }
   if(type!=='application/json')return fail('Expected JSON.',415);
   let b;
-  try{b=JSON.parse(await (await read(req,99000)).text());if(!b||typeof b!=='object')throw Error()}
+  try{b=JSON.parse(await (await read(req,150000)).text());if(!b||typeof b!=='object')throw Error()}
   catch(e){if(e instanceof RangeError)throw e;return fail('Invalid request.')}
   if(!b||typeof b!=='object'||Array.isArray(b))return fail('Invalid request.');
   if(['search','create','chat','speak'].includes(path)&&/\b(?:gsk_|sk-|sk_|tvly-|ek-fish-)[\w.~+-]{10,}/i.test(JSON.stringify(b)))return fail('Use the private Voice & AI form to enter keys.');
@@ -185,7 +185,7 @@ async function api(path,req,env,ownerSession=false){
   if(path==='create'){
     if(typeof b.kind!=='string')return fail('Choose a supported tool.');
     if(b.kind==='operator'&&!ownerSession)return fail('Operator requires owner sign-in.',403);
-    if(!Object.hasOwn(FILE_SPECS,b.kind)||typeof b.prompt!=='string'||!b.prompt.trim()||b.prompt.length>6000)return fail('Check your file type and description.');
+    if(!Object.hasOwn(FILE_SPECS,b.kind)||typeof b.prompt!=='string'||!b.prompt.trim()||b.prompt.length>(b.kind==='operator'?36000:6000))return fail('Check your file type and description.');
     if(shared){const denied=await reserveUnits('chat',4);if(denied)return denied}
     const {schema,instruction}=FILE_SPECS[b.kind];
     const r=await call(groqURL+'chat/completions',cfg.groq,{model:cfg.model,stream:false,max_completion_tokens:5600,
@@ -202,7 +202,7 @@ async function api(path,req,env,ownerSession=false){
   }
   if(path!=='chat')return fail('Unknown route.',404);
   const turns=b.messages;
-  if(!Array.isArray(turns)||turns.length>21||turns.length%2!==1||turns.some((m,i)=>m?.role!==(i%2?'assistant':'user')||typeof m.content!=='string'||m.content.length>6500||!m.content.trim())||turns.reduce((sum,m)=>sum+m.content.length,0)>24000)return fail('Invalid conversation. Start a new chat.');
+  if(!Array.isArray(turns)||turns.length>21||turns.length%2!==1||turns.some((m,i)=>m?.role!==(i%2?'assistant':'user')||typeof m.content!=='string'||m.content.length>20000||!m.content.trim())||turns.reduce((sum,m)=>sum+m.content.length,0)>24000)return fail('Invalid conversation. Start a new chat.');
   const title=typeof b.name==='string'&&/^[\p{L}\p{M} .'-]{1,18}$/u.test(b.name)?' Chosen name is '+JSON.stringify(b.name)+'.':'';
   if(shared){const denied=await reserveUnits('chat',1);if(denied)return denied}
   const mode=['quick','study','careful'].includes(b.mode)?b.mode:'auto';
