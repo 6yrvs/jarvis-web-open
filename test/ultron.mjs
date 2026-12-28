@@ -211,3 +211,25 @@ test('Only the signed-in owner can open a recent report. It never contains a pic
  env.JARVIS_ACCOUNTS.prepare('UPDATE ultron_recap SET until=1').run();
  assert.equal((await (await owner.run('recap')).json()).afk,null);
 });
+test('Overnight and recovery commands require the active laptop grant and only allow a single fixed action',async()=>{
+ for(const action of ['watch-overnight','watch-recovery-off','watch-recovery-on']){
+  const {pc,mobile}=await linked(),id=crypto.randomUUID(),actions=[action];
+  assert.equal((await mobile.run('send',{id,actions})).status,403);
+  const stats={...numbers(),managed:true,allowed:true,autoStart:true,smart:true,stage:1,activity:Date.now(),cycles:15,recovered:3};
+  await pc.run('poll',{afk:stats});
+  assert.equal((await mobile.run('send',{id,actions})).status,409);
+  await pc.run('poll',{afk:{...stats,stage:0}});
+  const read=await (await mobile.run('status')).json();
+  assert.equal(read.afk.cycles,15);assert.equal(read.afk.recovered,3);
+  assert.equal(read.afk.activity,stats.activity);assert.equal(read.afk.privateText,undefined);
+  for(const bad of [[action,'chrome'],['watch-F3'],['watch-F4'],['watch-overnight-2']])assert.equal((await mobile.run('send',{id,actions:bad})).status,400);
+  assert.equal((await mobile.run('send',{id,actions})).status,200);
+  assert.deepEqual((await (await pc.run('poll')).json()).actions,actions);
+ }
+});
+test('New spoken actions and report counters use bounded fields',()=>{
+ assert.equal(games.intent('Start Fisch overnight').value,'overnight');
+ assert.equal(games.intent('Disable smart recovery').value,'recovery-off');
+ const afk=fisch.stats({...numbers(),activity:'a path',smart:'yes',stage:9,cycles:1234,allowed:1,events:['untrusted']});
+ assert.deepEqual([afk.activity,afk.smart,afk.stage,afk.cycles,afk.allowed,afk.events],[null,false,0,0,false,undefined]);
+});

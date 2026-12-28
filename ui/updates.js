@@ -1,6 +1,13 @@
 // Put the newest web release first. Only include changes that have been verified.
 // Older entries remain accessible from the same update log.
 export const updates=[{
+ version:'1.18.0',date:'2026-12-28',
+ added:[
+  'Pair a Windows 1.18.0 session to use Start overnight. The laptop opens Fisch if Roblox is closed, then checks Xternal for an equipped rod.',
+  'See the last catch or loss, scheduled restarts and recovery stage. Switch smart recovery on or off within your laptop permissions.'
+ ],
+ improving:['Windows actions still depend on your local Xternal setup. Test the shortcuts on your laptop before leaving a session unattended.']
+},{
  version:'1.17.2',date:'2026-12-28',
  added:[
   'Open ULTRON → Laptop for Fisch progress, recent sessions and goal alerts. With permission, one read-only report remains available for 24 hours after upload.',

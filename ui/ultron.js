@@ -1,7 +1,7 @@
 import {fisch} from './fisch.js';
 import {robloxTools as games} from './roblox.js';
-const watchLabel={setup:'Set up Xternal in Fisch on your laptop.',ready:'Ready',starting:'Starting…',observing:'Waiting for progress',active:'Recent fishing activity',idle:'Waiting to start',uncertain:'Progress unconfirmed',recovering:'Restart pending',attention:'Check the laptop',offline:'Check Roblox on the laptop',stopped:'Stopped',limit:'Session or retry limit reached',paused:'Check laptop power',failed:'Check the laptop'};
-const actionLabel={'watch-start':'Start macro','watch-stop':'Stop macro','watch-status':'Macro status','watch-restart':'Restart macro','leave-roblox':'Close Roblox'};
+const watchLabel={setup:'Set up Xternal in Fisch on your laptop.',ready:'Ready',starting:'Starting…',observing:'Waiting for progress',active:'Recent fishing activity',idle:'Waiting to start',uncertain:'Progress unconfirmed',recovering:'Restart pending',attention:'Stopped working.',offline:'Stopped working.',stopped:'Stopped',limit:'Session or retry limit reached',paused:'Stopped working.',failed:'Stopped working.'};
+const actionLabel={'watch-overnight':'Start overnight','watch-recovery-off':'Pause recovery','watch-recovery-on':'Enable recovery','watch-start':'Start macro','watch-stop':'Stop macro','watch-status':'Macro status','watch-restart':'Restart macro','leave-roblox':'Close Roblox'};
 // Everything kept here lives for just this signed-in page. No background microphone.
 const names={chrome:'Chrome',roblox:'Roblox',discord:'Discord',calculator:'Calculator',notepad:'Notepad',word:'Word',excel:'Excel',powerpoint:'PowerPoint',spotify:'Spotify',edge:'Edge',steam:'Steam',geforce:'GeForce NOW',up:'Volume up',down:'Volume down',play:'Play Spotify',pause:'Pause Spotify'};
 const words=new Map(Object.entries(names).map(([k,v])=>[v.toLowerCase(),k]));
@@ -56,7 +56,9 @@ export async function mount(root,env,signal,operator){
  const join=button('Join Fisch',()=>dispatch('Join Fisch')),leave=button('Close Roblox',()=>dispatch('Close Roblox'));
  let mode='';
  for(const a of ['watch-start','watch-stop','watch-restart','watch-status'])row.append(button(actionLabel[a],()=>send([a])));
- row.append(join,leave);extra.append(health,row);health.setAttribute('role','status');
+ const overnight=button('Start overnight',()=>send(['watch-overnight']));
+ const recovery=button('Disable recovery',()=>send([afk?.smart?'watch-recovery-off':'watch-recovery-on']));
+ row.append(overnight,recovery,join,leave);extra.append(health,row);health.setAttribute('role','status');
  const dash=node('div','','uDash'),recap=node('div','','uRecap'),photo=node('div','','uPicture');
  const archived=node('div','','uDash');
  const reportButton=button('Latest overnight report',async()=>{
@@ -80,7 +82,7 @@ export async function mount(root,env,signal,operator){
  });
  recap.append(reportButton,archived);
  const stamp=t=>new Date(t).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
- const alarms={goal:'Level milestone reached',power:'Check laptop power',heat:'High ACPI reading',crash:'Restart pending',stalled:'Check Xternal',offline:'Roblox unavailable',limit:'Session limit',unreadable:'Level unclear',stopped:'Monitoring stopped'};
+ const alarms={goal:'Level milestone reached',power:'Check laptop power',heat:'High ACPI reading',crash:'Recovery in progress',stalled:'Stopped working.',offline:'Roblox unavailable',limit:'Session limit',unreadable:'Level unclear',stopped:'Monitoring stopped'};
  let afk=null,digest='',keypair=null,photoTimer,previewing=false,showHistory=false;
  const checkLevel=button('Check level',()=>sendRead('level')),picture=button('Game preview',()=>sendRead('preview'));
  const sensorActions=node('div','','uGrid uReadActions');sensorActions.append(checkLevel,picture);
@@ -99,14 +101,21 @@ export async function mount(root,env,signal,operator){
   sum.append(line,headline,progress,node('div',a.level?(m.remaining?m.remaining+' levels to go':'Goal reached')+' · '+stamp(a.read):'No level confirmed. Enable the reader on Windows.'));
   if(a.miss)sum.append(node('div',a.level?'Last check unclear. Showing the previous reading.':'Last check unclear. Try a smaller area on Windows.','uWarning'));
   if(saved)sum.append(node('div','Snapshot from '+stamp(a.at)+' · '+watchLabel[a.mode],'uSnapshot'));
-  if(alarms[a.alarm]&&a.alarmAt){
+  if(a.managed){
+   const stage=a.stage?['','F1 restart','F3 check','F4 reload'][a.stage]:'';
+   const activity=a.activity?'Last activity '+stamp(a.activity):'No catch or loss recorded';
+   sum.append(node('div',activity,'uSnapshot'));
+   if(a.start)sum.append(node('div',stage||(a.cycleDue?'Next restart '+stamp(a.cycleDue):a.timed?'Timer waiting':'Timer off'),'uSnapshot'));
+   if(a.allowed)sum.append(node('div','Smart recovery '+(a.smart?'on':'off'),'uSnapshot'));
+  }
+  if(alarms[a.alarm]&&a.alarmAt&&(!a.managed||['goal','heat','power','limit','unreadable'].includes(a.alarm))){
    const notice=node('div',alarms[a.alarm]+(a.alarm==='goal'?' · '+a.milestone:'')+' · '+stamp(a.alarmAt),'uNotice');
    notice.setAttribute('role','status');sum.append(notice);
   }
   const grid=node('div','','uValues');
   const last=a.history[0];
   const time=a.start?fisch.duration((saved?a.at:Date.now())-a.start):last?fisch.duration(last.end-last.start):null;
-  for(const [k,v] of [[a.start?'Session':'Last session',time],['Levels gained',m.gain==null?null:'+'+m.gain],['Levels / hr',m.perHour?.toFixed(1)],['To goal',m.eta?fisch.duration(m.eta*3600000):m.remaining===0?'Reached':null],['Restarts',a.retries+' / 2'],['XP / hr',a.rate?.toLocaleString()]]){
+  for(const [k,v] of [[a.start?'Session':'Last session',time],['Levels gained',m.gain==null?null:'+'+m.gain],['Levels / hr',m.perHour?.toFixed(1)],['To goal',m.eta?fisch.duration(m.eta*3600000):m.remaining===0?'Reached':null],['Restarts',a.managed?a.cycles:a.retries+' / 2'],['XP / hr',a.rate?.toLocaleString()]]){
    const cell=node('div');cell.append(node('span',k),node('strong',String(v??'—')));grid.append(cell);
   }
   const history=node('details');history.open=showHistory;
@@ -114,9 +123,10 @@ export async function mount(root,env,signal,operator){
   history.append(node('summary','Session history & details'));
   history.append(node('p','Caught '+(a.caught??'—')+' · Lost '+(a.lost??'—')+' · XP '+(a.xp??'—')));
   history.append(node('p','Battery '+(a.battery==null?'AC or unknown':a.battery+'%')+' · ACPI '+(a.zone?a.zone+' °C':'unavailable')));
+  if(a.managed)history.append(node('p','Recovered '+a.recovered+' times · Crash retries '+a.retries+' / 2'));
   if(a.until)history.append(node('p','Session limit '+stamp(a.until)));
   for(const h of a.history){
-   history.append(node('p',stamp(h.start)+' · '+fisch.duration(h.end-h.start)+' · '+(h.first&&h.last?h.first+' → '+h.last:'No level data')+' · '+h.retries+' retries'));
+   history.append(node('p',stamp(h.start)+' · '+fisch.duration(h.end-h.start)+' · '+(h.first&&h.last?h.first+' → '+h.last:'No level data')+' · '+h.cycles+' restarts · '+h.recovered+' recoveries · '+h.retries+' crash retries'));
   }
   if(!a.history.length)history.append(node('p','No completed sessions yet.'));
   history.append(node('small','Time to goal uses at least 15 minutes of measured level progress. XP rate needs two XP readings at the same level.'));
@@ -171,12 +181,19 @@ export async function mount(root,env,signal,operator){
  function draw(message){
   if(signal.aborted)return;
   recap.hidden=!!token;
-  banner.textContent=message;setup.hidden=!!token;tools.hidden=!token;heard.textContent=last;heard.hidden=!last;
+  if(banner.textContent!==message)banner.textContent=message;
+  setup.hidden=!!token;tools.hidden=!token;heard.textContent=last;heard.hidden=!last;
   const busy=!!(job||pending||mic);
   for(const b of [...grid.children,...row.children,...results.children,submit,input])if(b.disabled!==busy)b.disabled=busy;
   sensorActions.hidden=!afk;checkLevel.disabled=busy||!afk?.reader;picture.disabled=busy||!afk?.preview;
-  health.textContent=mode?'Xternal · '+watchLabel[mode]:'Update Windows to v1.17.1 for Roblox and Xternal controls.';
+  const summary=message==='Stopped working.'?'':mode?'Xternal · '+watchLabel[mode]:'Update Windows to v1.17.1 for Roblox and Xternal controls.';
+  if(health.textContent!==summary)health.textContent=summary;
   row.hidden=!mode;
+  overnight.hidden=!afk?.autoStart;recovery.hidden=!afk?.allowed;
+  overnight.disabled=busy||!!afk?.start;
+  recovery.disabled=busy||!!afk?.stage;
+  recovery.textContent=afk?.smart?'Disable recovery':'Enable recovery';
+  if(afk?.stage)row.children[2].disabled=true;
   if(mode==='setup')for(const b of [...row.children].slice(0,3))b.disabled=true;
   pair.disabled=pending;speak.disabled=busy;speak.hidden=!!(job||mic);stop.hidden=!job&&!mic;stop.disabled=pending;disconnect.disabled=pending;
   // One active microphone and one task surface at a time.
@@ -192,6 +209,9 @@ export async function mount(root,env,signal,operator){
   if(r.state==='level'&&r.afk?.level)last='Level '+r.afk.level+' · '+stamp(r.afk.read);
   if(Object.hasOwn(watchLabel,r.watch))mode=r.watch;
   job=['queued','working'].includes(r.state)?r.id:'';
+  if(!job&&watchLabel[mode]==='Stopped working.'){
+   draw('Stopped working.');return;
+  }
   draw((statusText[r.state]||'Check connection')+(r.state==='working'&&r.step?' · '+r.step+' of '+r.total:''));
  }
  const call=(op,data={})=>env.api('ultron',{op,token,...data},AbortSignal.any([signal,AbortSignal.timeout(10000)]));
@@ -239,7 +259,12 @@ export async function mount(root,env,signal,operator){
   const req=games.intent(text);
   if(!req||req.kind==='invalid'){draw('Try “Open Chrome”, “Join Fisch”, a public Roblox link or a place ID.');schedule();return}
   if(!mode){draw('Update your laptop and link it again.');schedule();return}
-  if(req.kind==='watch')return send(['watch-'+req.value]);
+  if(req.kind==='watch'){
+   if(req.value==='overnight'&&!afk?.autoStart||req.value.startsWith('recovery-')&&!afk?.allowed){
+    draw('This control needs approval in Fisch on Windows 1.18.0.');schedule();return;
+   }
+   return send(['watch-'+req.value]);
+  }
   if(req.kind==='leave'){
    if(window.confirm('Close Roblox and stop the managed macro on your laptop?'))return send(['leave-roblox']);
    draw('Close cancelled.');schedule();return;

@@ -7,11 +7,13 @@ export const fisch=(()=>{
  const time=x=>n(x,4102444800000,1);
  function session(s){
   if(!s||!time(s.start)||!time(s.end)||s.end<s.start||s.end-s.start>12*3600000)return null;
-  return {start:s.start,end:s.end,first:level(s.first),last:level(s.last),retries:n(s.retries,2)||0,mode:modes.includes(s.mode)?s.mode:'stopped'};
+  return {start:s.start,end:s.end,cycles:n(s.cycles,99)||0,recovered:n(s.recovered,999)||0,first:level(s.first),last:level(s.last),retries:n(s.retries,2)||0,mode:modes.includes(s.mode)?s.mode:'stopped'};
  }
  function stats(s){
   if(!s||!time(s.at)||!level(s.goal)||!modes.includes(s.mode))return null;
-  return {at:s.at,goal:s.goal,mode:s.mode,level:level(s.level),read:time(s.read),manual:s.manual===true,
+  return {at:s.at,goal:s.goal,mode:s.mode,
+   cycleDue:time(s.cycleDue),activity:time(s.activity),stage:n(s.stage,3)||0,cycles:n(s.cycles,99)||0,recovered:n(s.recovered,999)||0,
+   smart:s.smart===true,timed:s.timed===true,allowed:s.allowed===true,managed:s.managed===true,autoStart:s.autoStart===true,level:level(s.level),read:time(s.read),manual:s.manual===true,
    reader:s.reader===true,auto:s.auto===true,quiet:s.quiet===true,miss:s.miss===true,preview:s.preview===true,
    start:time(s.start),first:level(s.first),since:time(s.since),xp:n(s.xp,999999999),rate:n(s.rate,999999999),
    caught:n(s.caught,99999999),lost:n(s.lost,99999999),retries:n(s.retries,2)||0,

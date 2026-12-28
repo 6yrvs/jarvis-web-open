@@ -164,6 +164,11 @@ async function ultron(req,env,origin,key){
     const pair=await first('SELECT host FROM ultron_pair WHERE '+mobile,...args);
     if(!pair)return gone();
     if(!await deviceState(pair))return fail('Update your laptop to v1.17.1 and pair again.',409);
+    if(['watch-overnight','watch-recovery-off','watch-recovery-on'].includes(actions[0])){
+     const caps=await statsFor(pair);
+     if(!caps?.managed||!(actions[0]==='watch-overnight'?caps.autoStart:caps.allowed))return fail('Control unavailable on this laptop.',403);
+     if(caps.stage||actions[0]==='watch-overnight'&&caps.start)return busy();
+    }
    }
    const row=await first("UPDATE ultron_pair SET state='queued',job=?,actions=?,total=?,step=0,sent=?,expires=min(ceiling,?) WHERE "+mobile+" AND state NOT IN ('queued','working') AND (job IS NULL OR job<>?) AND sent<=? RETURNING *",id,actions.join(',')+arg,actions.length,now,now+900000,...args,id,now-1500);
    return row?summary(row):busy();
