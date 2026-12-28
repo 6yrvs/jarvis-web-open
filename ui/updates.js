@@ -1,6 +1,13 @@
 // Put the newest web release first. Only include changes that have been verified.
 // Older entries remain accessible from the same update log.
 export const updates=[{
+ version:'1.18.2',date:'2026-12-28',
+ fixed:[
+  'ULTRON Desktop reads the Windows helper response directly and retries a temporary startup check once. Start here waits up to 15 seconds for a manually opened Roblox Player.',
+  'The Fisch panel and local log now distinguish a missing game window, a Windows check failure and an Xternal launch problem. The failure notification still says “Stopped working.”',
+  'The linked Laptop view points to the local log. Windows error details stay on the laptop.'
+ ]
+},{
  version:'1.18.1',date:'2026-12-28',
  added:[
   'Paste a whole plan into J.A.R.V.I.S. or ULTRON. The message box grows as you type, then scrolls vertically. Shift + Enter adds a line and Enter sends.',

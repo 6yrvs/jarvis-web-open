@@ -206,7 +206,7 @@ export async function mount(root,env,signal,operator){
   const busy=!!(job||pending||mic);
   for(const b of [...grid.children,...row.children,...results.children,submit,input])if(b.disabled!==busy)b.disabled=busy;
   sensorActions.hidden=!afk;checkLevel.disabled=busy||!afk?.reader;picture.disabled=busy||!afk?.preview;
-  const summary=message==='Stopped working.'?'':mode?'Xternal · '+watchLabel[mode]:'Update Windows to v1.17.1 for Roblox and Xternal controls.';
+  const summary=message==='Stopped working.'?'See Fisch → Log in ULTRON Desktop for the reason.':mode?'Xternal · '+watchLabel[mode]:'Connect ULTRON Desktop to check Roblox and Xternal.';
   if(health.textContent!==summary)health.textContent=summary;
   row.hidden=!mode;
   overnight.hidden=!afk?.autoStart;recovery.hidden=!afk?.allowed;
