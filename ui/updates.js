@@ -1,6 +1,12 @@
 // Put the newest web release first. Only include changes that have been verified.
 // Older entries remain accessible from the same update log.
 export const updates=[{
+ version:'1.18.5',date:'2026-12-29',
+ added:[
+  'ULTRON Desktop → Phone can remember one browser. Choose Remember this phone before linking. After signing in as owner, open ULTRON → Laptop on that browser to reconnect without another code.',
+  'Pause reconnect or forget your phone from the laptop. Access expires after 90 days without reconnecting. Roblox previews and permission to close Roblox apply only to the original link.'
+ ]
+},{
  version:'1.18.4',date:'2026-12-28',
  fixed:[
   'JARVIS Desktop opens the full sign-in screen and Workspace again, including after an update. ULTRON can still use the Windows helper. You can choose the compact interface in Settings → Windows mode.',

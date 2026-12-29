@@ -234,3 +234,103 @@ test('New spoken actions and report counters use bounded fields',()=>{
  const afk=fisch.stats({...numbers(),activity:'a path',smart:'yes',stage:9,cycles:1234,allowed:1,events:['untrusted']});
  assert.deepEqual([afk.activity,afk.smart,afk.stage,afk.cycles,afk.allowed,afk.events],[null,false,0,0,false,undefined]);
 });
+
+async function rememberPhone(){
+ const f=fixture(),pc=await f.login(),phone=await f.login(),trust=crypto.randomUUID(),code='25010389';
+ assert.equal((await pc.run('begin',{code,trust,watch:'active',afk:numbers()})).status,200);
+ const bad=await phone.run('pair',{code:'00000000',canRemember:true});
+ assert.equal(bad.status,403);assert.equal(bad.headers.get('set-cookie'),null);
+ const paired=await phone.run('pair',{code,canRemember:true});
+ assert.equal(paired.status,200);
+ const result=await paired.json(),header=paired.headers.get('set-cookie');
+ assert.equal(result.remembered,true);
+ assert.match(header,/^__Host-ultron-phone=.+; Path=\/; Secure; HttpOnly; SameSite=Strict; Max-Age=7776000$/);
+ const proof=header.split(';')[0];
+ const saved=f.env.JARVIS_ACCOUNTS.prepare('SELECT * FROM ultron_trust WHERE slot=1').first();
+ assert.ok(saved);assert.notEqual(saved.pc,trust);assert.notEqual(saved.browser,proof.split('=')[1]);
+ assert.ok(!JSON.stringify(result).includes(trust)&&!JSON.stringify(result).includes(proof.split('=')[1]));
+ assert.equal((await pc.run('poll',{confirmTrust:true}).then(r=>r.json())).remembered,true);
+ assert.equal((await phone.run('pair',{code,canRemember:true})).status,403);
+ const use=(mobile,op='reconnect',extra={})=>f.call('ultron',{op,token:mobile.token,...extra},mobile.cookie+'; '+proof);
+ return {...f,pc,phone,trust,proof,use};
+}
+test('Saved browser and laptop need owner sign-in, fresh presence and matching credentials',async()=>{
+ const {login,pc,phone,call,trust,proof,use}=await rememberPhone();
+ const browser=await login(),laptop=await login();
+ assert.equal((await call('ultron',{token:browser.token,op:'reconnect'},proof)).status,401);
+ assert.equal((await (await browser.run('reconnect',{trust,proof})).json()).linked,false);
+ assert.equal((await (await laptop.run('standby',{trust:crypto.randomUUID()})).json()).remembered,false);
+ assert.equal((await (await use(pc)).json()).linked,false);
+ await pc.run('disconnect');
+ assert.deepEqual(await (await use(browser)).json(),{linked:false,remembered:true});
+ assert.deepEqual(await (await laptop.run('standby',{trust,watch:'observing'})).json(),{remembered:true,waiting:true});
+ const linked=await (await use(browser)).json();
+ assert.equal(linked.linked,true);assert.equal(linked.watch,'observing');
+ assert.equal((await phone.run('status')).status,410);
+ const id=crypto.randomUUID();
+ assert.equal((await browser.run('send',{actions:['up'],id})).status,200);
+ assert.equal((await (await use(phone)).json()).linked,false);
+ const work=await (await laptop.run('poll')).json();
+ assert.equal(work.resumed,true);assert.equal(work.id,id);
+ assert.equal((await (await use(phone)).json()).linked,false);
+ await laptop.run('finish',{id,result:'verified'});
+ assert.equal((await (await use(phone)).json()).linked,true);
+ assert.equal((await browser.run('status')).status,410);
+ await call('lock',{},phone.cookie);
+ assert.equal((await laptop.run('poll')).status,410);
+});
+test('Either device can revoke. Expiry, credential rotation and stale heartbeats cannot restore access',async()=>{
+ for(const side of ['desktop','mobile','expiry','stale','password']){
+  const {login,env,pc,phone,trust,use,call}=await rememberPhone();
+  if(side==='desktop')await pc.run('forget',{trust});
+  if(side==='mobile')assert.match((await use(phone,'forget')).headers.get('set-cookie'),/Max-Age=0/);
+  if(side==='expiry')env.JARVIS_ACCOUNTS.prepare('UPDATE ultron_trust SET until=0').run();
+  if(side==='stale')env.JARVIS_ACCOUNTS.prepare('UPDATE ultron_pair SET seen=0').run();
+  if(side==='password'){
+   env.JARVIS_PASSWORD=crypto.randomUUID();
+   const response=await call('unlock',{password:env.JARVIS_PASSWORD});
+   const changed={token:crypto.randomUUID(),cookie:response.headers.get('set-cookie').split(';')[0]};
+   assert.equal((await (await use(changed)).json()).remembered,false);
+  }
+  if(side==='desktop'||side==='mobile')assert.equal((await phone.run('status')).status,410);
+  if(side==='password'){
+   assert.equal((await use(phone)).status,401);env.JARVIS_PASSWORD=password;
+   continue;
+  }
+  const res=await use(await login()),r=await res.json();
+  assert.equal(r.linked,false);assert.equal(r.remembered,side==='stale');
+  if(side!=='stale'){
+   assert.match(res.headers.get('set-cookie'),/Max-Age=0/);
+   assert.equal((await (await pc.run('standby',{trust})).json()).remembered,false);
+  }
+ }
+});
+test('Temporary links and older clients never issue a saved browser cookie',async()=>{
+ for(const saved of [true,false]){
+  const f=fixture(),pc=await f.login(),phone=await f.login(),code='12445678';
+  await pc.run('begin',{code,...(saved?{trust:crypto.randomUUID()}:{})});
+  const res=await phone.run('pair',{code,canRemember:!saved});
+  assert.equal(res.headers.get('set-cookie'),null);
+  assert.equal((await res.json()).linked,true);
+  assert.equal(f.env.JARVIS_ACCOUNTS.prepare('SELECT * FROM ultron_trust').first(),null);
+ }
+});
+
+test('Reopening a saved browser keeps level progress but drops initial preview and Close Roblox permissions',async()=>{
+ const {login,phone,use,pc,env}=await rememberPhone(),other=await login();
+ assert.equal((await (await phone.run('status')).json()).afk.preview,true);
+ const r=await (await use(other)).json();
+ assert.equal(r.afk.level,356);assert.equal(r.afk.preview,false);
+ assert.equal((await (await other.run('status')).json()).afk.preview,false);
+ assert.equal((await phone.run('status')).status,410);
+ const k=await fisch.keys();
+ for(const action of ['fisch-preview','leave-roblox']){
+  assert.equal((await other.run('send',{id:crypto.randomUUID(),actions:[action],receiver:k.pub})).status,403);
+ }
+ assert.equal((await (await pc.run('poll')).json()).resumed,true);
+ const live=env.JARVIS_ACCOUNTS.prepare('SELECT expires FROM ultron_pair').first();
+ assert.ok(live.expires<=Date.now()+900000);
+ env.JARVIS_ACCOUNTS.prepare('UPDATE ultron_pair SET expires=0').run();
+ assert.equal((await other.run('status')).status,410);
+ assert.equal((await (await use(other)).json()).linked,false);
+});

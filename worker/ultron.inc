@@ -2,6 +2,15 @@
 // The single paired slot accepts fixed actions. Only sealed preview bytes enter the temporary picture slot.
 const watchStates=new Set(['setup','ready','starting','observing','active','idle','uncertain','recovering','attention','offline','stopped','limit','paused','failed']);
 const phoneReady=new WeakSet();
+const trustedCookie='__Host-ultron-phone',trustSeconds=90*86400;
+function phoneCookie(value){
+ return {'Set-Cookie':trustedCookie+'='+value+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+(value?trustSeconds:0)};
+}
+function phoneProof(req){
+ const value=(req.headers.get('Cookie')||'').split(/;\s*/).find(c=>c.startsWith(trustedCookie+'='))?.slice(trustedCookie.length+1)||'';
+ const ids=value.split('.');
+ return ids.length===2&&ids.every(phoneId)?value:'';
+}
 const phoneActions=new Set(['chrome','roblox','discord','calculator','notepad','word','excel','powerpoint','spotify','edge','steam','geforce','up','down','play','pause']);
 const phoneId=s=>typeof s==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(s);
 async function phoneSession(req){
@@ -59,7 +68,7 @@ async function ultron(req,env,origin,key){
   if(afk)await db.prepare('INSERT OR REPLACE INTO ultron_stats(slot,host,data) SELECT 1,host,? FROM ultron_pair WHERE '+desktop).bind(JSON.stringify(afk),...args).run();
  };
  const deviceState=r=>first("SELECT watch FROM ultron_device WHERE slot=1 AND host=?",r.host);
- const summary=r=>json({...(r.afk?{afk:r.afk}:{}),...(r.watch?{watch:r.watch}:{}),linked:!!r.mobile,id:r.job,state:r.state,step:r.step,total:r.total});
+ const summary=(r,remembered=false,headers={})=>json({...(remembered?{remembered:true}:{}),...(r.afk?{afk:r.afk}:{}),...(r.watch?{watch:r.watch}:{}),linked:!!r.mobile,id:r.job,state:r.state,step:r.step,total:r.total},200,headers);
  try{
   if(!phoneReady.has(db)){
    await db.prepare("CREATE TABLE IF NOT EXISTS ultron_pair (slot INTEGER PRIMARY KEY CHECK(slot=1), laptop TEXT NOT NULL,host TEXT NOT NULL, mobile TEXT,handset TEXT,pin TEXT,attempts INTEGER DEFAULT 0,seen INTEGER,expires INTEGER,ceiling INTEGER,job TEXT,actions TEXT,state TEXT DEFAULT 'idle',sent INTEGER DEFAULT 0,step INTEGER DEFAULT 0,total INTEGER DEFAULT 0)").run();
@@ -67,6 +76,8 @@ async function ultron(req,env,origin,key){
    await db.prepare('CREATE TABLE IF NOT EXISTS ultron_stats (slot INTEGER PRIMARY KEY CHECK(slot=1), host TEXT NOT NULL, data TEXT NOT NULL)').run();
    await db.prepare('CREATE TABLE IF NOT EXISTS ultron_recap (slot INTEGER PRIMARY KEY CHECK(slot=1), until INTEGER NOT NULL, data TEXT NOT NULL)').run();
    await db.prepare('CREATE TABLE IF NOT EXISTS ultron_picture (slot INTEGER PRIMARY KEY CHECK(slot=1), host TEXT NOT NULL, job TEXT NOT NULL, until INTEGER NOT NULL, packet TEXT NOT NULL)').run();
+   // Slot 0 exists only during code entry. Slot 1 holds a single confirmed browser.
+   await db.prepare("CREATE TABLE IF NOT EXISTS ultron_trust(slot INTEGER PRIMARY KEY CHECK(slot IN (0,1)),pc TEXT NOT NULL,browser TEXT,host TEXT NOT NULL,until INTEGER NOT NULL)").run();
    phoneReady.add(db);
   }
   if(['recap','saveAfk','clearAfk'].includes(op)){
@@ -81,6 +92,56 @@ async function ultron(req,env,origin,key){
    if(item&&item.until<=now)await db.prepare('DELETE FROM ultron_recap WHERE slot=1 AND until<=?').bind(now).run();
    return json({afk:item&&item.until>now?fisch.stats(JSON.parse(item.data)):null});
   }
+  // Both credentials are independent of the one-use PIN and the live page token.
+  // They can only establish a new link inside a valid owner session.
+  const fingerprint=async(kind,value)=>b64(await subtle.sign('HMAC',key,encoder.encode('ultron-trust-v1|'+kind+'|'+value)));
+  const until=now+trustSeconds*1000;
+  if(op==='forget'){
+   const pc=phoneId(b.trust),value=pc?b.trust:phoneProof(req);
+   if(value){
+    const kind=pc?'pc':'browser',proof=await fingerprint(kind,value);
+    const match='slot=1 AND '+kind+'=?';
+    await db.batch([
+     db.prepare('DELETE FROM ultron_pair WHERE host IN (SELECT host FROM ultron_trust WHERE '+match+')').bind(proof),
+     db.prepare('DELETE FROM ultron_trust WHERE '+match).bind(proof)
+    ]);
+    await cleanLink(db,now);
+   }
+   return json({remembered:false,linked:false},200,pc?{}:phoneCookie(''));
+  }
+  if(op==='standby'){
+   if(!phoneId(b.trust))return fail('Invalid laptop.');
+   const pc=await fingerprint('pc',b.trust);
+   const [active]=await db.batch([
+    db.prepare("INSERT INTO ultron_pair(slot,laptop,host,seen,expires,ceiling) SELECT 1,?,?,?,min(until,?),min(until,?) FROM ultron_trust WHERE slot=1 AND pc=? AND until>? ON CONFLICT(slot) DO UPDATE SET laptop=excluded.laptop,host=excluded.host,seen=excluded.seen,expires=excluded.expires,ceiling=excluded.ceiling,pin=NULL,mobile=NULL,handset=NULL,attempts=0,job=NULL,actions=NULL,state='idle',step=0,total=0,sent=0 WHERE expires<=? OR seen<=? OR laptop=excluded.laptop OR host=(SELECT host FROM ultron_trust WHERE slot=1 AND pc=?) RETURNING host").bind(hash,device,now,end,end,pc,now,now,stale,pc),
+    db.prepare('UPDATE ultron_trust SET host=? WHERE slot=1 AND pc=? AND until>? AND EXISTS(SELECT 1 FROM ultron_pair WHERE '+desktop+' AND pin IS NULL)').bind(device,pc,now,...args)
+   ]);
+   if(!active.results.length){
+    const valid=await first('SELECT slot FROM ultron_trust WHERE slot=1 AND pc=? AND until>?',pc,now);
+    return valid?busy():json({remembered:false});
+   }
+   await cleanLink(db,now);await record();await setStats();
+   return json({remembered:true,waiting:true});
+  }
+  if(op==='reconnect'){
+   const proof=phoneProof(req);
+   if(!proof)return json({linked:false,remembered:false});
+   const browser=await fingerprint('browser',proof);
+   const match='slot=1 AND browser=? AND until>?';
+   // The non-PIN marker disables first-link privileges before the next laptop poll.
+   const [updated]=await db.batch([
+    db.prepare("UPDATE ultron_pair SET mobile=?,handset=?,pin='resumed',ceiling=min(ceiling,?),expires=min(ceiling,?,?),job=NULL,state='idle',actions=NULL,sent=0,step=0,total=0 WHERE slot=1 AND host IN (SELECT host FROM ultron_trust WHERE "+match+") AND laptop<>? AND (pin IS NULL OR pin='resumed') AND expires>? AND seen>? AND state NOT IN ('queued','working') RETURNING *").bind(hash,device,end,end,now+900000,browser,now,hash,now,stale),
+    db.prepare('UPDATE ultron_trust SET until=? WHERE '+match+' AND host IN (SELECT host FROM ultron_pair WHERE '+mobile+')').bind(until,browser,now,...args)
+   ]);
+   const row=updated.results[0];
+   if(!row){
+    const known=!!await first('SELECT slot FROM ultron_trust WHERE '+match,browser,now);
+    return json({linked:false,remembered:known},200,known?{}:phoneCookie(''));
+   }
+   await cleanLink(db,now);
+   const stats=await statsFor(row);
+   return summary({...row,afk:stats&&{...stats,preview:false},...await deviceState(row)},true,phoneCookie(proof));
+  }
   if(op==='begin'||op==='pair'){
    if(limited('pair:'+(req.headers.get('CF-Connecting-IP')||'local'),'unlock'))return fail('Wait a minute before pairing again.',429);
    if(typeof code!=='string'||!/^\d{8}$/.test(code))return fail('Enter all eight digits.');
@@ -88,11 +149,27 @@ async function ultron(req,env,origin,key){
    if(op==='begin'){
     // A different active laptop must be disconnected locally first.
     const row=await first('INSERT INTO ultron_pair(slot,laptop,host,pin,seen,expires,ceiling) VALUES(1,?,?,?,?,?,?) ON CONFLICT(slot) DO UPDATE SET laptop=excluded.laptop,host=excluded.host,pin=excluded.pin,seen=excluded.seen,expires=excluded.expires,ceiling=excluded.ceiling,mobile=NULL,handset=NULL,attempts=0,job=NULL,actions=NULL,state=\'idle\',step=0,total=0,sent=0 WHERE expires<=? OR seen<=? OR laptop=? RETURNING slot',hash,device,pin,now,Math.min(end,now+120000),end,now,stale,hash);
-    if(row){await cleanLink(db,now);await record();await setStats()}
+    if(row){
+     if(phoneId(b.trust)){
+      await db.prepare('INSERT OR REPLACE INTO ultron_trust(slot,pc,host,until) SELECT 0,?,host,expires FROM ultron_pair WHERE '+desktop+' AND pin=?').bind(await fingerprint('pc',b.trust),...args,pin).run();
+     }else await db.prepare('DELETE FROM ultron_trust WHERE slot=0 AND host=?').bind(device).run();
+     await cleanLink(db,now);await record();await setStats();
+    }
     return row?json({waiting:true}):busy();
    }
-   const linked=await first('UPDATE ultron_pair SET mobile=?,handset=?,pin=NULL,ceiling=min(ceiling,?),expires=min(ceiling,?,?) WHERE slot=1 AND mobile IS NULL AND laptop<>? AND pin=? AND expires>? AND seen>? AND attempts<5 RETURNING *',hash,device,end,end,now+900000,hash,pin,now,stale);
-   if(linked)return summary({...linked,afk:await statsFor(linked),...await deviceState(linked)});
+   const match='slot=1 AND mobile IS NULL AND laptop<>? AND pin=? AND expires>? AND seen>? AND attempts<5';
+   const params=[hash,pin,now,stale],batch=[];
+   const proof=b.canRemember===true?crypto.randomUUID()+'.'+crypto.randomUUID():'';
+   if(proof){
+    batch.push(db.prepare('INSERT OR REPLACE INTO ultron_trust(slot,pc,browser,host,until) SELECT 1,pc,?,host,? FROM ultron_trust WHERE slot=0 AND until>? AND host IN (SELECT host FROM ultron_pair WHERE '+match+') RETURNING slot').bind(await fingerprint('browser',proof),until,now,...params));
+   }
+   batch.push(db.prepare('UPDATE ultron_pair SET mobile=?,handset=?,pin=NULL,ceiling=min(ceiling,?),expires=min(ceiling,?,?) WHERE '+match+' RETURNING *').bind(hash,device,end,end,now+900000,...params));
+   batch.push(db.prepare('DELETE FROM ultron_trust WHERE slot=0 AND (until<=? OR host IN (SELECT host FROM ultron_pair WHERE pin IS NULL))').bind(now));
+   const done=await db.batch(batch),linked=done.at(-2).results[0];
+   if(linked){
+    const saved=!!proof&&!!done[0].results.length;
+    return summary({...linked,afk:await statsFor(linked),...await deviceState(linked)},saved,saved?phoneCookie(proof):{});
+   }
    await db.prepare('UPDATE ultron_pair SET attempts=attempts+1,expires=CASE WHEN attempts>=4 THEN 0 ELSE expires END WHERE mobile IS NULL AND expires>? AND laptop<>?').bind(now,hash).run();
    return fail('Code incorrect or expired. Check Phone on your laptop.',403);
   }
@@ -106,20 +183,22 @@ async function ultron(req,env,origin,key){
    if(!r){await cleanLink(db,now);return gone()}
    if(watch)await record();
    if(afk)await setStats();
+   const flags=r.pin==='resumed'?{resumed:true}:{};
+   if(r.mobile&&b.confirmTrust===true&&await first('SELECT slot FROM ultron_trust WHERE slot=1 AND host=? AND until>?',device,now))flags.remembered=true;
    if(r.state==='queued'){
     const next=await first("UPDATE ultron_pair SET seen=?,state=CASE WHEN sent>? THEN 'working' ELSE 'expired' END, actions=CASE WHEN sent>? THEN actions ELSE NULL END WHERE "+desktop+" AND job=? AND state='queued' RETURNING *",now,now-12000,now-12000,...args,r.job);
     if(next?.state==='working'){
      const [names,receiver]=next.actions.split(':');
-     return json({linked:true,id:next.job,actions:names.split(','),...(receiver?{receiver}:{})});
+     return json({...flags,linked:true,id:next.job,actions:names.split(','),...(receiver?{receiver}:{})});
     }
-    if(!next)return json({linked:true});
+    if(!next)return json({...flags,linked:true});
    }else if(now-r.seen>=10000){
     const beat=await first("UPDATE ultron_pair SET seen=? WHERE "+desktop+" RETURNING slot",now,...args);
     if(!beat)return gone();
     if(r.state==='picture'&&now-r.sent>=30000&&now-r.sent<90000)
      await db.prepare('DELETE FROM ultron_picture WHERE host=? AND job=? AND until<=?').bind(r.host,r.job,now).run();
    }
-   return json({linked:!!r.mobile});
+   return json({...flags,linked:!!r.mobile});
   }
   if(op==='search'){
    const pair=await first('SELECT host FROM ultron_pair WHERE '+mobile,...args);
@@ -133,7 +212,7 @@ async function ultron(req,env,origin,key){
   if(op==='status'){
    const r=await first('SELECT * FROM ultron_pair WHERE '+mobile,...args);
    if(!r)return gone();
-   r.watch=(await deviceState(r))?.watch;r.afk=await statsFor(r);
+   r.watch=(await deviceState(r))?.watch;r.afk=await statsFor(r);if(r.pin==='resumed'&&r.afk)r.afk.preview=false;
    if(r.state==='queued'&&r.sent<=now-12000){
     const expired=await first("UPDATE ultron_pair SET state='expired',actions=NULL WHERE "+mobile+" AND job=? AND state='queued' RETURNING *",...args,r.job);
     if(expired)return summary({...expired,watch:r.watch,afk:r.afk});
@@ -150,20 +229,21 @@ async function ultron(req,env,origin,key){
    const special=Array.isArray(actions)&&actions.length===1&&['fisch-level','fisch-preview'].includes(actions[0]);
    let arg='';
    if(special){
-    const pair=await first('SELECT host FROM ultron_pair WHERE '+mobile,...args);
+    const pair=await first('SELECT host,pin FROM ultron_pair WHERE '+mobile,...args);
     if(!pair)return gone();
     const stats=await statsFor(pair);
     if(actions[0]==='fisch-preview'){
-     if(!stats?.preview||!fisch.validKey(b.receiver))return fail('Enable Roblox preview when linking the phone.',403);
+     if(pair.pin==='resumed'||!stats?.preview||!fisch.validKey(b.receiver))return fail('Enable Roblox preview when linking the phone.',403);
      arg=':'+b.receiver;
     }else if(!stats?.reader)return fail('Enable the level reader in Fisch on the laptop.',403);
    }
    if(!Array.isArray(actions)||!actions.length||actions.length>3||!special&&actions.some(a=>!phoneActions.has(a)&&!robloxTools.phone(a)))return fail('Choose up to three laptop controls.');
    if(actions.some(robloxTools.phone)){
     if(actions.length>1)return fail('Send a single game, macro or close request.');
-    const pair=await first('SELECT host FROM ultron_pair WHERE '+mobile,...args);
+    const pair=await first('SELECT host,pin FROM ultron_pair WHERE '+mobile,...args);
     if(!pair)return gone();
     if(!await deviceState(pair))return fail('Update your laptop to v1.17.1 and pair again.',409);
+    if(pair.pin==='resumed'&&actions[0]==='leave-roblox')return fail('Close Roblox needs a new code and laptop approval.',403);
     if(['watch-overnight','watch-recovery-off','watch-recovery-on'].includes(actions[0])){
      const caps=await statsFor(pair);
      if(!caps?.managed||!(actions[0]==='watch-overnight'?caps.autoStart:caps.allowed))return fail('Control unavailable on this laptop.',403);

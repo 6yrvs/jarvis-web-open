@@ -22,8 +22,8 @@ export function controls(text){
 const node=(tag,text='',cls='')=>{const el=document.createElement(tag);el.textContent=text;el.className=cls;return el};
 const button=(label,click)=>{const el=node('button',label,'opBtn');el.type='button';el.onclick=click;return el};
 const statusText={level:'Fisch level checked.',picture:'Private preview requested.',disabled:'Enable this feature on the laptop first.',noFrame:'Restore one Roblox window and retry.',unreadable:'Level unconfirmed. Check the selected area on the laptop.',idle:'Laptop connected',monitor:'Macro command received. Check status below.',needsSetup:'Set up Xternal on the laptop first.',localOnly:'Enable Close Roblox when linking your phone.',joinSent:'Join sent. Game entry unconfirmed.',playerSeen:'Roblox window detected. Game entry unconfirmed.',queued:'Waiting for your laptop…',working:'Running',verified:'Window detected on your laptop.',sent:'Request sent. Check the app on your laptop.',busy:'Laptop busy. Finish the current task first.',blocked:'Game protection is on. Try after playing.',failed:'Could not complete this task. Check Activity on the laptop.',expired:'Request expired. Check the laptop before trying again.',stopped:'Stopped. Actions already sent may finish.'};
-let token='',last='';
-if(typeof window!=='undefined')window.addEventListener('jarvis-lock',()=>{token=last=''});
+let token='',last='',remembered=false,resumed=false;
+if(typeof window!=='undefined')window.addEventListener('jarvis-lock',()=>{token=last='';remembered=resumed=false});
 
 export async function mount(root,env,signal,operator){
  const session=await env.api('session',{},signal);
@@ -41,7 +41,14 @@ export async function mount(root,env,signal,operator){
  const setup=node('form','','uSetup'),code=node('input');
  code.type='text';code.inputMode='numeric';code.maxLength=8;code.autocomplete='off';code.placeholder='8-digit code';code.setAttribute('aria-label','Laptop pairing code');
  const pair=button('Pair laptop');pair.type='submit';
- setup.append(node('p','On Windows, open ULTRON → Phone → Link phone. Enter the code here within two minutes.'),code,pair);
+ setup.append(node('p','On Windows, open ULTRON → Phone. Select Remember this phone on your own device only. Choose Link phone and enter the code within two minutes. To replace a saved browser, choose Forget phone on the laptop first.'),code,pair);
+ const saved=node('div','','uSaved');
+ const reconnect=button('Reconnect',()=>change('reconnect'));
+ const forget=button('Forget this browser',()=>{
+  if(window.confirm('Remove this browser from ULTRON? You’ll need a new code from the laptop to link it again.'))void change('forget');
+ });
+ const buttons=node('div','','uActions');buttons.append(reconnect,forget);
+ saved.append(node('p','Remembered on this browser · Owner only','opHint'),buttons);
  const tools=node('div','','uTools'),grid=node('div','','uGrid'),detail=node('p','Keep ULTRON running on your unlocked laptop. It can stay minimised. The phone link expires after 15 minutes without a command. The local macro can continue. Use Stop macro before disconnecting to stop it.','opHint');
  const speak=button('Speak a command',voice),stop=button('Stop',halt),disconnect=button('Disconnect',unlink);
  const guide=node('p','Type or speak a command. Groq transcribes voice clips. Roblox receives game name searches.','opHint');
@@ -186,7 +193,7 @@ export async function mount(root,env,signal,operator){
  }
 
  tools.append(form,bar,heard,results,photo,dash,sensorActions,extra,guide,grid,detail);
- remote.append(banner,setup,recap,tools);
+ remote.append(banner,setup,recap,tools,saved);
  root.replaceChildren(head,local,remote);
  let inLaptop,started=false,reading=false,pending=false,job='',mic,recording,timer,round=0;
  function choose(on){
@@ -194,7 +201,7 @@ export async function mount(root,env,signal,operator){
   if(!on){clearPicture();if(mic)cancelMic()}
   clearTimeout(timer);inLaptop=on;local.hidden=on;remote.hidden=!on;
   web.setAttribute('aria-pressed',String(!on));laptop.setAttribute('aria-pressed',String(on));
-  if(on){draw(token?'Checking link…':'Pair your laptop');if(token)void refresh();fit()}
+  if(on){if(token){draw('Checking link…');void refresh()}else void change('reconnect');fit()}
   else if(!started){started=true;operator(local,{...env,ultron:true,busy:on=>{laptop.disabled=on}},signal)}
   if(!on)local.querySelector('#operatorGoal')?.dispatchEvent(new Event('input'));
  }
@@ -202,13 +209,14 @@ export async function mount(root,env,signal,operator){
   if(signal.aborted)return;
   recap.hidden=!!token;
   if(banner.textContent!==message)banner.textContent=message;
-  setup.hidden=!!token;tools.hidden=!token;heard.textContent=last;heard.hidden=!last;
+  saved.hidden=!remembered;reconnect.hidden=!!token;reconnect.disabled=pending;forget.disabled=!!mic||pending;
+  setup.hidden=!!token||remembered||pending;tools.hidden=!token;heard.textContent=last;heard.hidden=!last;
   const busy=!!(job||pending||mic);
   for(const b of [...grid.children,...row.children,...results.children,submit,input])if(b.disabled!==busy)b.disabled=busy;
   sensorActions.hidden=!afk;checkLevel.disabled=busy||!afk?.reader;picture.disabled=busy||!afk?.preview;
   const summary=message==='Stopped working.'?'See Fisch → Log in ULTRON Desktop for the reason.':mode?'Xternal · '+watchLabel[mode]:'Connect ULTRON Desktop to check Roblox and Xternal.';
   if(health.textContent!==summary)health.textContent=summary;
-  row.hidden=!mode;
+  row.hidden=!mode;leave.hidden=resumed;
   overnight.hidden=!afk?.autoStart;recovery.hidden=!afk?.allowed;
   overnight.disabled=busy||!!afk?.start;
   recovery.disabled=busy||!!afk?.stage;
@@ -237,7 +245,7 @@ export async function mount(root,env,signal,operator){
  const call=(op,data={})=>env.api('ultron',{op,token,...data},AbortSignal.any([signal,AbortSignal.timeout(10000)]));
  function issue(e){
   if(e.status===410||e.status===401){eraseStats();token=job=last=mode=input.value='';results.replaceChildren();cancelMic()}
-  draw(e.message||'Check your connection.');
+  draw(e.status===410&&remembered?'Link ended. Tap Reconnect to continue.':e.message||'Check your connection.');
  }
  async function refresh(){
   if(signal.aborted||!token||!inLaptop||document.hidden)return;
@@ -250,12 +258,22 @@ export async function mount(root,env,signal,operator){
  async function change(op,data={}){
   if(pending||signal.aborted)return;
   pending=true;round++;clearTimeout(timer);
-  const t=op==='pair'?crypto.randomUUID():token;
+  const t=['pair','reconnect','forget'].includes(op)?crypto.randomUUID():token;
   draw(op==='pair'?'Checking code…':'Contacting laptop…');
   try{
    const r=await call(op,{...data,token:t});signal.throwIfAborted();pending=false;
-   if(op==='disconnect'){eraseStats();token=last=job=mode=input.value='';results.replaceChildren();draw('Disconnected.');return}
-   if(op==='pair')eraseStats();
+   if(op==='disconnect'||op==='forget'){
+    if(op==='forget')remembered=false;
+    eraseStats();token=last=job=mode=input.value=code.value='';results.replaceChildren();
+    draw(op==='forget'?'Browser forgotten.':'Disconnected.');return;
+   }
+   if(op==='pair'||op==='reconnect'){
+    eraseStats();remembered=r.remembered===true;resumed=op==='reconnect'&&!!r.linked;
+    if(!r.linked){
+     token=last=job=mode='';
+     draw(remembered?'Laptop unavailable. Keep ULTRON open and unlocked, then tap Reconnect.':'Pair your laptop');return;
+    }
+   }
    token=t;code.value='';apply(r);
   }catch(e){pending=false;issue(e);if(op==='send'&&token&&!signal.aborted){job=data.id;draw('Delivery uncertain. Checking the laptop…');schedule()}}
   finally{if(op!=='send'||job)schedule()}
@@ -263,7 +281,7 @@ export async function mount(root,env,signal,operator){
  setup.onsubmit=e=>{
   e.preventDefault();
   if(!/^\d{8}$/.test(code.value))return draw('Enter the eight digits shown on your laptop.');
-  void change('pair',{code:code.value});
+  void change('pair',{code:code.value,canRemember:true});
  };
  async function dispatch(text){
   if(!inLaptop||!token||mic||pending||job||signal.aborted||document.hidden)return;
@@ -286,6 +304,7 @@ export async function mount(root,env,signal,operator){
    return send(['watch-'+req.value]);
   }
   if(req.kind==='leave'){
+   if(resumed)return draw('Close Roblox needs a new code and laptop approval.');
    if(window.confirm('Close Roblox and stop the managed macro on your laptop?'))return send(['leave-roblox']);
    draw('Close cancelled.');schedule();return;
   }
