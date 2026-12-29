@@ -16,7 +16,7 @@ export const robloxTools=(()=>{
   const s=text.trim().replace(/^(?:(?:hey )?ultron[,!. ]+|please |(?:can|could|would) you )+/i,'').replace(/[.!?]+$/,'').replace(/,? (?:for me|please)$/i,'');
   if(/^(?:close|quit|exit) (?:my )?roblox(?: player)?$/i.test(s))return {kind:'leave'};
   if(/^(?:(?:is|check|show|what(?:'s| is)) (?:the |my )?)?(?:xternal |fisch )?macro(?: status| (?:still )?(?:running|working|on))$/i.test(s)||/^status of (?:my |the )?macro$/i.test(s))return {kind:'watch',value:'status'};
-  if(/^(?:(?:activate|start|run|enable) (?:my |the )?(?:fisch|fish) overnight(?: automation)?(?: mode| session)?|(?:start|run) overnight (?:fisch|fish)(?: mode| session)?|(?:launch|open|join) (?:roblox )?fisch (?:and |then )(?:start|run) (?:my |the )?(?:xternal )?(?:fisch )?macro(?: overnight)?)$/i.test(s))return {kind:'watch',value:'overnight'};
+  if(/^(?:start overnight|(?:activate|start|run|enable) (?:my |the )?(?:fisch|fish) overnight(?: automation)?(?: mode| session)?|(?:start|run) overnight (?:fisch|fish)(?: mode| session)?|(?:launch|open|join) (?:roblox )?fisch (?:and |then )(?:start|run) (?:my |the )?(?:xternal )?(?:fisch )?macro(?: overnight)?)$/i.test(s))return {kind:'watch',value:'overnight'};
   const toggle=s.match(/^(enable|disable) (?:fisch |smart )?recovery$/i);
   if(toggle)return {kind:'watch',value:'recovery-'+(toggle[1].toLowerCase()==='enable'?'on':'off')};
   const ctrl=s.match(/^(start|open|launch|stop|restart|reset|check|close) (?:my |the )?(?:(?:xternal )?(?:fisch )?macro|xternal|fishing)$/i);

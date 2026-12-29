@@ -229,6 +229,7 @@ test('Overnight and recovery commands require the active laptop grant and only a
 });
 test('New spoken actions and report counters use bounded fields',()=>{
  assert.equal(games.intent('Start Fisch overnight').value,'overnight');
+ assert.equal(games.intent('Start overnight').value,'overnight');
  assert.equal(games.intent('Disable smart recovery').value,'recovery-off');
  const afk=fisch.stats({...numbers(),activity:'a path',smart:'yes',stage:9,cycles:1234,allowed:1,events:['untrusted']});
  assert.deepEqual([afk.activity,afk.smart,afk.stage,afk.cycles,afk.allowed,afk.events],[null,false,0,0,false,undefined]);

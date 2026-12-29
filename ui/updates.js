@@ -1,6 +1,12 @@
 // Put the newest web release first. Only include changes that have been verified.
 // Older entries remain accessible from the same update log.
 export const updates=[{
+ version:'1.18.4',date:'2026-12-28',
+ fixed:[
+  'JARVIS Desktop opens the full sign-in screen and Workspace again, including after an update. ULTRON can still use the Windows helper. You can choose the compact interface in Settings → Windows mode.',
+  'ULTRON recognises “Start overnight” directly. It waits up to 30 seconds for a previous Xternal window to close and shows startup errors in the desktop result and at the top of the Fisch log.'
+ ]
+},{
  version:'1.18.3',date:'2026-12-28',
  fixed:[
   'JARVIS Desktop checks for a missing Windows helper even when the app is up to date. Check now can restore a verified copy for ULTRON and Fisch.',
