@@ -334,3 +334,31 @@ test('Reopening a saved browser keeps level progress but drops initial preview a
  assert.equal((await other.run('status')).status,410);
  assert.equal((await (await use(other)).json()).linked,false);
 });
+
+test('Paired dashboard only receives bounded status. A remote stop matches one approved run',async()=>{
+ const {desktop,phone,link,login}=await setup();await link();
+ const outsider=await login(),run=crypto.randomUUID();
+ assert.equal((await outsider.run('status')).status,410);
+ const overview={phase:'running',step:1,total:3,mode:'Eco',gaming:false,run};
+ await desktop.run('poll',{overview:{...overview,name:'SECRET',draft:'PRIVATE',file:'NOT SHARED'}});
+ const view=await (await phone.run('status')).json();assert.deepEqual(view.overview,overview);
+ const data={id:crypto.randomUUID(),actions:['routine-stop'],receiver:run};
+ assert.equal((await outsider.run('send',data)).status,410);
+ assert.equal((await phone.run('send',{...data,receiver:crypto.randomUUID()})).status,409);
+ assert.equal((await phone.run('send',{...data,actions:['routine-stop','chrome']})).status,400);
+ assert.equal((await phone.run('send',data)).status,200);
+ const next=await (await desktop.run('poll')).json();
+ assert.deepEqual(next.actions,['routine-stop']);assert.equal(next.receiver,run);
+ assert.equal((await (await desktop.run('check',{id:data.id,step:1})).json()).proceed,true);
+ await desktop.run('finish',{id:data.id,result:'stopped'});
+ await desktop.run('poll',{overview:null});
+ assert.equal((await (await phone.run('status')).json()).overview,undefined);
+ await desktop.run('poll',{overview:{...overview,mode:'private words'}});
+ assert.equal((await (await phone.run('status')).json()).overview,undefined);
+});
+test('Coursework checks run in the browser from supplied text and distinguish weak matches',async()=>{
+ await import('../public/coursework.js');
+ const result=globalThis.jarvisCourse.plan('P1 Explain profit margins.\nM2 Analyse customer demand.','Profit margins can be measured using turnover.','Class notes');
+ assert.equal(result.rows.length,2);assert.ok(result.rows[0].quote);assert.equal(result.rows[1].quote,undefined);
+ assert.match(result.text,/Class notes/);assert.match(result.revision,/M2/);
+});

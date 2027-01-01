@@ -2,6 +2,14 @@
 // The single paired slot accepts fixed actions. Only sealed preview bytes enter the temporary picture slot.
 const watchStates=new Set(['setup','ready','starting','observing','active','idle','uncertain','recovering','attention','offline','stopped','limit','paused','failed']);
 const phoneReady=new WeakSet();
+// Opt-in, ephemeral and restricted to fixed labels. Never accept a task name,
+// app list, file path, coursework, commands or desktop conversation here.
+function overviewOf(x){
+ if(!x||!['idle','running','stopped','done','failed'].includes(x.phase)||
+  !['Automatic','Eco','Balanced','Performance','Gaming'].includes(x.mode)||
+  !Number.isInteger(x.step)||!Number.isInteger(x.total)||x.step<0||x.total<x.step||x.total>16||typeof x.gaming!=='boolean')return null;
+ return {phase:x.phase,mode:x.mode,step:x.step,total:x.total,gaming:x.gaming,...(x.phase==='running'&&phoneId(x.run)?{run:x.run}:{})};
+}
 const trustedCookie='__Host-ultron-phone',trustSeconds=90*86400;
 function phoneCookie(value){
  return {'Set-Cookie':trustedCookie+'='+value+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+(value?trustSeconds:0)};
@@ -23,6 +31,7 @@ async function cleanLink(db,now){
  const live="EXISTS(SELECT 1 FROM ultron_pair WHERE expires>? AND seen>? AND host=";
  await db.batch([
   db.prepare("DELETE FROM ultron_picture WHERE until<=? OR NOT "+live+"ultron_picture.host AND job=ultron_picture.job)").bind(now,now,now-25000),
+  db.prepare("DELETE FROM ultron_overview WHERE NOT "+live+"ultron_overview.host)").bind(now,now-25000),
   db.prepare("DELETE FROM ultron_stats WHERE NOT "+live+"ultron_stats.host)").bind(now,now-25000),
   db.prepare("DELETE FROM ultron_device WHERE NOT "+live+"ultron_device.host)").bind(now,now-25000)
  ]);
@@ -57,7 +66,16 @@ async function ultron(req,env,origin,key){
  const args=[hash,device,now,stale];
  const afk=fisch.stats(b.afk);
  const watch=watchStates.has(b.watch)?b.watch:null;
+ const overview=async row=>{
+  const item=await first('SELECT data FROM ultron_overview WHERE slot=1 AND host=?',row.host);
+  return item?overviewOf(JSON.parse(item.data)):null;
+ };
  const record=async()=>{
+  if(Object.hasOwn(b,'overview')){
+   const data=overviewOf(b.overview);
+   if(data)await db.prepare('INSERT OR REPLACE INTO ultron_overview(slot,host,data) SELECT 1,host,? FROM ultron_pair WHERE '+desktop).bind(JSON.stringify(data),...args).run();
+   else await db.prepare('DELETE FROM ultron_overview WHERE slot=1 AND host IN (SELECT host FROM ultron_pair WHERE '+desktop+')').bind(...args).run();
+  }
   if(watch)await db.prepare("INSERT OR REPLACE INTO ultron_device(slot,host,watch) SELECT 1,host,? FROM ultron_pair WHERE "+desktop).bind(watch,...args).run();
  };
  const statsFor=async r=>{
@@ -68,7 +86,7 @@ async function ultron(req,env,origin,key){
   if(afk)await db.prepare('INSERT OR REPLACE INTO ultron_stats(slot,host,data) SELECT 1,host,? FROM ultron_pair WHERE '+desktop).bind(JSON.stringify(afk),...args).run();
  };
  const deviceState=r=>first("SELECT watch FROM ultron_device WHERE slot=1 AND host=?",r.host);
- const summary=(r,remembered=false,headers={})=>json({...(remembered?{remembered:true}:{}),...(r.afk?{afk:r.afk}:{}),...(r.watch?{watch:r.watch}:{}),linked:!!r.mobile,id:r.job,state:r.state,step:r.step,total:r.total},200,headers);
+ const summary=(r,remembered=false,headers={})=>json({...(r.overview?{overview:r.overview}:{}),...(remembered?{remembered:true}:{}),...(r.afk?{afk:r.afk}:{}),...(r.watch?{watch:r.watch}:{}),linked:!!r.mobile,id:r.job,state:r.state,step:r.step,total:r.total},200,headers);
  try{
   if(!phoneReady.has(db)){
    await db.prepare("CREATE TABLE IF NOT EXISTS ultron_pair (slot INTEGER PRIMARY KEY CHECK(slot=1), laptop TEXT NOT NULL,host TEXT NOT NULL, mobile TEXT,handset TEXT,pin TEXT,attempts INTEGER DEFAULT 0,seen INTEGER,expires INTEGER,ceiling INTEGER,job TEXT,actions TEXT,state TEXT DEFAULT 'idle',sent INTEGER DEFAULT 0,step INTEGER DEFAULT 0,total INTEGER DEFAULT 0)").run();
@@ -78,6 +96,7 @@ async function ultron(req,env,origin,key){
    await db.prepare('CREATE TABLE IF NOT EXISTS ultron_picture (slot INTEGER PRIMARY KEY CHECK(slot=1), host TEXT NOT NULL, job TEXT NOT NULL, until INTEGER NOT NULL, packet TEXT NOT NULL)').run();
    // Slot 0 exists only during code entry. Slot 1 holds a single confirmed browser.
    await db.prepare("CREATE TABLE IF NOT EXISTS ultron_trust(slot INTEGER PRIMARY KEY CHECK(slot IN (0,1)),pc TEXT NOT NULL,browser TEXT,host TEXT NOT NULL,until INTEGER NOT NULL)").run();
+   await db.prepare('CREATE TABLE IF NOT EXISTS ultron_overview(slot INTEGER PRIMARY KEY CHECK(slot=1), host TEXT NOT NULL, data TEXT NOT NULL)').run();
    phoneReady.add(db);
   }
   if(['recap','saveAfk','clearAfk'].includes(op)){
@@ -140,7 +159,7 @@ async function ultron(req,env,origin,key){
    }
    await cleanLink(db,now);
    const stats=await statsFor(row);
-   return summary({...row,afk:stats&&{...stats,preview:false},...await deviceState(row)},true,phoneCookie(proof));
+   return summary({...row,overview:await overview(row),afk:stats&&{...stats,preview:false},...await deviceState(row)},true,phoneCookie(proof));
   }
   if(op==='begin'||op==='pair'){
    if(limited('pair:'+(req.headers.get('CF-Connecting-IP')||'local'),'unlock'))return fail('Wait a minute before pairing again.',429);
@@ -168,7 +187,7 @@ async function ultron(req,env,origin,key){
    const done=await db.batch(batch),linked=done.at(-2).results[0];
    if(linked){
     const saved=!!proof&&!!done[0].results.length;
-    return summary({...linked,afk:await statsFor(linked),...await deviceState(linked)},saved,saved?phoneCookie(proof):{});
+    return summary({...linked,overview:await overview(linked),afk:await statsFor(linked),...await deviceState(linked)},saved,saved?phoneCookie(proof):{});
    }
    await db.prepare('UPDATE ultron_pair SET attempts=attempts+1,expires=CASE WHEN attempts>=4 THEN 0 ELSE expires END WHERE mobile IS NULL AND expires>? AND laptop<>?').bind(now,hash).run();
    return fail('Code incorrect or expired. Check Phone on your laptop.',403);
@@ -181,7 +200,7 @@ async function ultron(req,env,origin,key){
   if(op==='poll'){
    let r=await first('SELECT * FROM ultron_pair WHERE '+desktop,...args);
    if(!r){await cleanLink(db,now);return gone()}
-   if(watch)await record();
+   if(watch||Object.hasOwn(b,'overview'))await record();
    if(afk)await setStats();
    const flags=r.pin==='resumed'?{resumed:true}:{};
    if(r.mobile&&b.confirmTrust===true&&await first('SELECT slot FROM ultron_trust WHERE slot=1 AND host=? AND until>?',device,now))flags.remembered=true;
@@ -212,10 +231,10 @@ async function ultron(req,env,origin,key){
   if(op==='status'){
    const r=await first('SELECT * FROM ultron_pair WHERE '+mobile,...args);
    if(!r)return gone();
-   r.watch=(await deviceState(r))?.watch;r.afk=await statsFor(r);if(r.pin==='resumed'&&r.afk)r.afk.preview=false;
+   r.overview=await overview(r);r.watch=(await deviceState(r))?.watch;r.afk=await statsFor(r);if(r.pin==='resumed'&&r.afk)r.afk.preview=false;
    if(r.state==='queued'&&r.sent<=now-12000){
     const expired=await first("UPDATE ultron_pair SET state='expired',actions=NULL WHERE "+mobile+" AND job=? AND state='queued' RETURNING *",...args,r.job);
-    if(expired)return summary({...expired,watch:r.watch,afk:r.afk});
+    if(expired)return summary({...expired,overview:r.overview,watch:r.watch,afk:r.afk});
    }
    return summary(r);
   }
@@ -226,9 +245,15 @@ async function ultron(req,env,origin,key){
    return json({picture:JSON.parse(row.packet)});
   }
   if(op==='send'){
-   const special=Array.isArray(actions)&&actions.length===1&&['fisch-level','fisch-preview'].includes(actions[0]);
+   const stopping=Array.isArray(actions)&&actions.length===1&&actions[0]==='routine-stop';
+   const special=stopping||Array.isArray(actions)&&actions.length===1&&['fisch-level','fisch-preview'].includes(actions[0]);
    let arg='';
-   if(special){
+   if(stopping){
+    const pair=await first('SELECT host FROM ultron_pair WHERE '+mobile,...args);
+    if(!pair)return gone();
+    if(!phoneId(b.receiver)||(await overview(pair))?.run!==b.receiver)return fail('That run has ended. Refresh your dashboard.',409);
+    arg=':'+b.receiver;
+   }else if(special){
     const pair=await first('SELECT host,pin FROM ultron_pair WHERE '+mobile,...args);
     if(!pair)return gone();
     const stats=await statsFor(pair);

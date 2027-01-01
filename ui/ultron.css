@@ -52,3 +52,11 @@
 .uPicture{margin:12px 0}.uPicture img{display:block;width:100%;border-radius:10px;border:1px solid #5a4346}
 .uPicture button,.uRecap>button{width:100%;margin-top:9px}
 .uReadActions button{min-width:0}
+
+.uBoard{display:grid;gap:7px;padding:14px 16px;margin:10px 0;background:#19121a;border:1px solid #734051;border-radius:16px;color:#ffedf1;line-height:1.5;overflow-wrap:anywhere}
+.uBoardHead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.uBoard .uSummary{font-size:16px;margin:0;text-align:left;color:#ffe6eb}
+.uBoard .uWhen{color:#d8bec7;font-size:14px}
+.uBoard button{min-height:44px}
+.uBoard button:focus-visible{outline:3px solid #ffcfda;outline-offset:2px}
+@media(forced-colors:active){.uBoard,.uBoard button{border:1px solid ButtonText}}

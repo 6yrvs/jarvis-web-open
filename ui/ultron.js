@@ -192,7 +192,26 @@ export async function mount(root,env,signal,operator){
   finally{if(keypair===pair)keypair=null;previewing=false}
  }
 
- tools.append(form,bar,heard,results,photo,dash,sensorActions,extra,guide,grid,detail);
+ const board=node('section','','uBoard'),boardHead=node('div','','uBoardHead');
+ const tag=node('strong','Desktop activity'),sync=button('Refresh',()=>refresh());
+ boardHead.append(tag,sync);
+ const summaryText=node('p','','uSummary'),lastSeen=node('small','','uWhen');
+ const stopRun=button('Stop routine',()=>{
+  if(!runId||pending||job||mic)return;
+  void change('send',{id:crypto.randomUUID(),actions:['routine-stop'],receiver:runId});
+ });
+ let runId='';
+ summaryText.setAttribute('role','status');board.setAttribute('aria-label','Desktop activity');
+ board.append(boardHead,summaryText,lastSeen,stopRun);
+ function dashboard(value){
+  runId=value?.run||'';stopRun.hidden=!runId;
+  const step=value?.total?' · '+value.step+' of '+value.total:'';
+  const state={idle:'Ready',running:'Running',done:'Completed',stopped:'Stopped',failed:'Stopped working.'};
+  summaryText.textContent=value?(value.gaming?'Gaming':value.mode)+' · '+state[value.phase]+step:'Enable activity sharing in Desktop → Actions → Phone dashboard.';
+  lastSeen.textContent=value?'Last checked '+new Date().toLocaleTimeString('en-GB'):'';
+ }
+ dashboard(null);
+ tools.append(board,form,bar,heard,results,photo,dash,sensorActions,extra,guide,grid,detail);
  remote.append(banner,setup,recap,tools,saved);
  root.replaceChildren(head,local,remote);
  let inLaptop,started=false,reading=false,pending=false,job='',mic,recording,timer,round=0;
@@ -212,6 +231,7 @@ export async function mount(root,env,signal,operator){
   saved.hidden=!remembered;reconnect.hidden=!!token;reconnect.disabled=pending;forget.disabled=!!mic||pending;
   setup.hidden=!!token||remembered||pending;tools.hidden=!token;heard.textContent=last;heard.hidden=!last;
   const busy=!!(job||pending||mic);
+  stopRun.disabled=sync.disabled=busy;
   for(const b of [...grid.children,...row.children,...results.children,submit,input])if(b.disabled!==busy)b.disabled=busy;
   sensorActions.hidden=!afk;checkLevel.disabled=busy||!afk?.reader;picture.disabled=busy||!afk?.preview;
   const summary=message==='Stopped working.'?'See Fisch → Log in ULTRON Desktop for the reason.':mode?'Xternal · '+watchLabel[mode]:'Connect ULTRON Desktop to check Roblox and Xternal.';
@@ -232,6 +252,7 @@ export async function mount(root,env,signal,operator){
   if(!signal.aborted&&inLaptop&&token&&!document.hidden)timer=setTimeout(refresh,job?1200:15000);
  }
  function apply(r){
+  if(!r.id||r.overview||!['queued','working'].includes(r.state))dashboard(r.overview);
   updateStats(r.afk);
   if(r.state==='picture')void receivePicture(r.id);
   if(r.state==='level'&&r.afk?.level)last='Level '+r.afk.level+' · '+stamp(r.afk.read);
@@ -244,7 +265,8 @@ export async function mount(root,env,signal,operator){
  }
  const call=(op,data={})=>env.api('ultron',{op,token,...data},AbortSignal.any([signal,AbortSignal.timeout(10000)]));
  function issue(e){
-  if(e.status===410||e.status===401){eraseStats();token=job=last=mode=input.value='';results.replaceChildren();cancelMic()}
+  runId='';stopRun.hidden=true;lastSeen.textContent='Connection interrupted · refresh to check';
+  if(e.status===410||e.status===401){dashboard(null);eraseStats();token=job=last=mode=input.value='';results.replaceChildren();cancelMic()}
   draw(e.status===410&&remembered?'Link ended. Tap Reconnect to continue.':e.message||'Check your connection.');
  }
  async function refresh(){
@@ -264,7 +286,7 @@ export async function mount(root,env,signal,operator){
    const r=await call(op,{...data,token:t});signal.throwIfAborted();pending=false;
    if(op==='disconnect'||op==='forget'){
     if(op==='forget')remembered=false;
-    eraseStats();token=last=job=mode=input.value=code.value='';results.replaceChildren();
+    dashboard(null);eraseStats();token=last=job=mode=input.value=code.value='';results.replaceChildren();
     draw(op==='forget'?'Browser forgotten.':'Disconnected.');return;
    }
    if(op==='pair'||op==='reconnect'){

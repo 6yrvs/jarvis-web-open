@@ -295,7 +295,7 @@ async function studio(tab){
 }
 for(const b of document.querySelectorAll('[data-studio]'))b.onclick=()=>studio(b.dataset.studio);
 function studioCommand(q){
- const tab={'study mode':'study','revision mode':'study','edit file':'edit','edit document':'edit','edit powerpoint':'edit','personalisation':'personal','health check':'health','deep research':'research'}[q.toLowerCase().replace(/^open /i,'').replace(/[.!?]+$/,'')];
+ const tab={'coursework':'course','coursework mode':'course','study mode':'study','revision mode':'study','edit file':'edit','edit document':'edit','edit powerpoint':'edit','personalisation':'personal','health check':'health','deep research':'research'}[q.toLowerCase().replace(/^open /i,'').replace(/[.!?]+$/,'')];
  if(typeof tab!=='string')return false;
  studio(tab);return true;
 }
@@ -646,6 +646,7 @@ function renderActions(){
    ['My tasks','to do list today',()=>open('tasks','actions')],
    ['Focus timer','study clock pause break',()=>open('focus','actions')],
    ...(operatorAllowed?[['ULTRON','phone pair laptop controls',()=>showOperator('',false,true)],['Operator','plan tasks run steps Groq',()=>showOperator()]]:[]),
+   ['Coursework','assessment criteria brief revision evidence',()=>studio('course')],
    ['Study mode','flashcards revision quiz',()=>studio('study')],
    ['Health check','issues help troubleshoot',()=>studio('health')],
    ['Deep research','compare evidence reports',()=>studio('research')],

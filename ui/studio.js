@@ -30,7 +30,7 @@ export async function mount(host,env,tab,signal){
  const status=node('p','','stStatus');status.role='status';
  const content=node('div','','stSpace'),nav=node('div','','stNav');
  const message=s=>{if(!signal.aborted)status.textContent=s};
- const tabs={personal:'Personalisation',study:'Study',research:'Research',edit:'Edit files',health:'Health'};
+ const tabs={personal:'Personalisation',study:'Study',course:'Coursework',research:'Research',edit:'Edit files',health:'Health'};
  for(const [id,label] of Object.entries(tabs)){
    const b=button(label,()=>env.open(id));if(id===tab)b.setAttribute('aria-current','page');nav.append(b);
  }
@@ -77,6 +77,28 @@ export async function mount(host,env,tab,signal){
    },true);
    content.append(heading('Deep research'),small('Compare evidence from different websites, check disagreements and open the numbered references. Research uses search excerpts, which can omit context.'),box,
      small('Your topic goes to search providers and the results go to your AI provider. Multiple requests may count towards usage.'),line(start));
+ }
+ if(tab==='course'){
+   await import('./coursework.js');signal.throwIfAborted();
+   const [briefBox,brief]=field('Assignment brief','textarea',32000);
+   brief.rows=5;brief.placeholder='Paste your brief, including any P, M and D criteria.';
+   const [draftBox,draft]=field('Your draft (optional)','textarea',32000);draft.rows=5;
+   const [sourcesBox,sources]=field('Sources used (one per line)','textarea',4000);sources.rows=2;
+   const [editBox,edit]=field('Editable plan','textarea',50000);edit.rows=11;
+   const output=node('div','','stSpace');
+   const generate=button('Make checklist',()=>run(generate,()=>{
+    const plan=globalThis.jarvisCourse.plan(brief.value,draft.value,sources.value);
+    if(edit.value&&edit.value!==edit.defaultValue&&!window.confirm('Replace the edited plan?'))return;
+    edit.value=edit.defaultValue=plan.text;
+    const revision=button('Add revision prompts',()=>{edit.value+='\n\nRevision prompts\n'+plan.revision;revision.hidden=true;edit.focus()});
+    const save=button('Download text',()=>{
+     const a=node('a');a.download='Coursework-plan.txt';a.href=URL.createObjectURL(new Blob([edit.value],{type:'text/plain;charset=utf-8'}));
+     a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    });
+    output.replaceChildren(editBox,revision,save);edit.focus();message('Check the matches against your brief.');
+   }),true);
+   content.append(heading('Coursework'),small('Compare wording in your browser. The checklist does not grade your work. Download a copy before leaving this page.'),briefBox,draftBox,sourcesBox,generate,output);
+   brief.focus();return;
  }
  if(tab==='study'){
    const [box,topic]=field('Topic or exam question','input',200);topic.placeholder='Cash flow forecasts';

@@ -1,6 +1,12 @@
 // Put the newest web release first. Only include changes that have been verified.
 // Older entries remain accessible from the same update log.
 export const updates=[{
+ version:'1.20.0',date:'2027-01-01',
+ added:[
+  'Open Quick actions → Coursework to compare your draft with a brief, add revision prompts and download an editable plan. The comparison runs in your browser.',
+  'Paired owners can view PC activity in ULTRON → Laptop. To share progress, open Actions → Phone dashboard on Windows. Sharing starts off. Each stop request is tied to a single run.'
+ ]
+},{
  version:'1.18.5',date:'2026-12-29',
  added:[
   'ULTRON Desktop → Phone can remember one browser. Choose Remember this phone before linking. After signing in as owner, open ULTRON → Laptop on that browser to reconnect without another code.',
