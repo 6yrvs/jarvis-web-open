@@ -12,7 +12,9 @@ async function auth(path,body={},memberId=''){
 function clearSecrets(){
  for(const id of ['pass','memberPass','repeatPass'])$(id).value='';
 }
+const directUltron=document.documentElement?.dataset?.ultronEntry==='yes';
 function navigate(next){
+ if(directUltron&&next!=='owner'){if(!busy&&!opened)location.assign('/');return}
  if(busy||opened)return;
  if(view==='home')returnTo=document.activeElement;
  clearSecrets();trouble('');view=next;
@@ -51,6 +53,7 @@ $('ownerFields').onsubmit=e=>{e.preventDefault();if(view==='owner')return start(
 const onEscape=e=>{if(e.key==='Escape'&&view!=='home')navigate('home')};
 document.addEventListener('keydown',onEscape);
 async function start(mode){
+ if(directUltron&&mode!=='owner')return;
  if(busy||opened)return;
  const guest=mode==='guest',member=mode==='login'||mode==='register',signup=mode==='register';
  const username=member?$('memberName').value.trim():'';
@@ -140,7 +143,7 @@ async function start(mode){
    returnTo=null;$('unlock').remove();
    document.body.classList.toggle('guest',guest);
    document.body.classList.remove('locked');
-   await Promise.all([import('./engine.js'),import('./format.js'),import('./orbit.js'),import('./day.js')]);
+   await Promise.all([import('./coursework.js'),import('./engine.js'),import('./format.js'),import('./orbit.js'),import('./day.js')]);
    await import('./console.js');
    opened=true;
    addEventListener('pageshow',e=>{if(e.persisted)lock(false)});
@@ -164,4 +167,9 @@ async function start(mode){
    retry.className='primary';retry.textContent='Couldn’t open J.A.R.V.I.S. Reload';retry.onclick=()=>location.reload();
    document.body.replaceChildren(retry);
  }
+}
+
+if(directUltron){
+ $('gateBack').setAttribute('aria-label','Back to J.A.R.V.I.S.');
+ navigate('owner');
 }

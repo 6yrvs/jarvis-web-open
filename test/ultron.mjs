@@ -362,3 +362,41 @@ test('Coursework checks run in the browser from supplied text and distinguish we
  assert.equal(result.rows.length,2);assert.ok(result.rows[0].quote);assert.equal(result.rows[1].quote,undefined);
  assert.match(result.text,/Class notes/);assert.match(result.revision,/M2/);
 });
+
+test('Direct ULTRON entry contains just the locked shell and launches at the owner URL',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const page=readFileSync('public/ultron.html','utf8');
+ assert.match(page,/data-ultron-entry="yes"/);
+ assert.match(page,/hidden id="welcomeGate"/);
+ assert.doesNotMatch(page,/<aside|id="operator"|id="ultronOpen"/);
+ assert.equal(JSON.parse(readFileSync('public/ultron.webmanifest')).start_url,'/ultron');
+ assert.doesNotMatch(readFileSync('public/index.html','utf8'),/data-ultron-entry/);
+});
+test('Writing commands, planning and course review stay distinct',async()=>{
+ await import('../public/coursework.js');
+ const c=globalThis.jarvisCourse;
+ for(const q of ['Create me a well detailed coursework on cash flow','ULTRON, write my assignment on marketing','Can you draft an essay about the business plan?','Jarvis please write my BTEC Business course work on market research','Coursework on customer needs'])assert.ok(c.writing(q),q);
+ for(const q of ['Review my Business coursework','Coursework mode','Prepare coursework','Make a checklist for my assignment','Create a plan for my essay','Open Roblox','Write an email about my homework'])assert.ok(!c.writing(q),q);
+ assert.throws(()=>c.prompt('Write my coursework'),/topic/);
+ assert.throws(()=>c.prompt('Business','x'.repeat(33000)),/shorter/);
+});
+test('A single model call produces an editable Word document, flags missing labels and respects cancellation',async()=>{
+ await import('../public/coursework.js');
+ const c=globalThis.jarvisCourse,office=await import('../public/office.js');
+ const ac=new AbortController(),task='Write a detailed assignment on cash flow. P3 M3 D2',calls=[];
+ const create=async(path,body)=>{
+  calls.push({path,body});
+  return {draft:{title:'Cash flow',subtitle:'',sections:[{heading:'P3',paragraphs:['A bakery pays upfront. [Evidence needed]'],bullets:[]}]}};
+ };
+ const args={task,work:'Opening balance £500',refs:'Smith 2025',web:true};
+ const result=await c.compose(create,ac.signal,args);
+ assert.equal(calls.length,1);assert.equal(calls[0].path,'create');
+ assert.equal(calls[0].body.kind,'docx');assert.equal(calls[0].body.coursework,true);
+ for(const expected of ['British English','Harvard','£500','Smith 2025','P3 M3 D2'])assert.ok(calls[0].body.prompt.includes(expected));
+ assert.match(result.summary,/Missing labels · M3, D2/);assert.match(result.summary,/1 evidence gap/);
+ for(const draft of [result.data,c.fromText(result.text)]){
+  const blob=office.render('docx',draft);
+  assert.ok(Buffer.from(await blob.arrayBuffer()).includes(Buffer.from('word/document.xml')));
+ }
+ ac.abort();await assert.rejects(c.compose(create,ac.signal,args),{name:'AbortError'});assert.equal(calls.length,1);
+});

@@ -301,13 +301,26 @@ function studioCommand(q){
 }
 
 let operatorJob;
-function closeOperator(){operatorJob?.abort();operatorJob=null}
+function closeOperator(){
+ operatorJob?.abort();operatorJob=null;
+ if(panel.classList.contains('uFull')){
+   panel.classList.remove('uFull');panel.querySelectorAll('.uExit,.uLock').forEach(button=>button.remove());
+   $('close').hidden=false;document.title='J.A.R.V.I.S. · Personal AI Assistant';
+   window.history.replaceState(null,'','/');
+ }
+}
 async function showOperator(initial='',voice=false,ultron=false){
  if(!operatorAllowed)return toast('Operator requires owner sign-in.');
  open('operator');
  const ac=operatorJob=new AbortController(),host=$('operator');
  host.classList.toggle('ultronView',ultron);
- if(ultron)$('panelTitle').textContent='ULTRON';
+ if(ultron){
+   $('panelTitle').textContent='ULTRON';
+   panel.classList.add('uFull');document.title='ULTRON · Owner workspace';
+   window.history.replaceState(null,'','/ultron');
+   const back=button('J.A.R.V.I.S.',dismiss,'uExit'),lock=button('Lock',()=>jarvisVault.lock(),'uLock');
+   $('close').hidden=true;$('close').before(back,lock);
+ }
  host.textContent='Loading…';
  try{
    if(voice){
@@ -827,6 +840,15 @@ async function ask(question,spoken=false,extra=null){
  const q=question.trim();if(!q)return;
  const prose=q.length>4000||/[\r\n]/.test(q);
  if(sensitive.test(q)||sensitive.test(extra?.text||'')){input.value='';detach();resize();open('voices');$('personalSetup').open=true;report('setupNote','Keep API keys out of chat. Use these private fields.',true);return}
+ if(globalThis.jarvisCourse?.writing(q)){
+   if(active)return toast('Finish the current request first.');
+   if(!cfg.groq)return need('groq',()=>ask(q,false,extra));
+   const brief=q+(extra?.text?'\n\nReference material\n'+extra.text:'');
+   if(brief.length>(owner?30500:4500))return toast('Choose a shorter section to draft. Your original text is still here.');
+   filePanel('docx',brief,'ai');
+   if(input.value.trim()===q){input.value='';resize();detach()}
+   $('make').click();return;
+ }
  const op=!extra&&q.match(/^(?:(?:hey )?(?:jarvis|j\.a\.r\.v\.i\.s\.?)[,. ]+|please )*operator(?:[,\s:.]+([\s\S]*))?$/i);
  if(op){if(!operatorAllowed)return toast('Operator requires owner sign-in.');if(input.value.trim()===q){input.value='';resize()}return showOperator((op[1]||'').trim())}
  if(!prose&&!extra&&studioCommand(q)){if(input.value.trim()===q){input.value='';resize()}return}
@@ -1003,7 +1025,7 @@ function clearFile(){
 }
 function fileMode(){
  const ai=$('source').value==='ai',type=$('format').value;
- $('brief').maxLength=ai?6000:40000;
+ $('brief').maxLength=ai?(owner&&type==='docx'&&globalThis.jarvisCourse?.writing($('brief').value)?30500:6000):40000;
  $('titleRow').hidden=ai;$('briefLabel').textContent=ai?'What should J.A.R.V.I.S. create?':'Content';
  $('brief').placeholder=ai?'Describe the topic, audience and details…':({docx:'Type or paste your text…',pptx:'Opening slide\nFirst point\nSecond point\n\nNext slide\nFirst point',xlsx:'Month, Sales, Costs\nJan, 600, 425\nFeb, 720, 430'})[type];
  $('fileHelp').textContent=ai?'Your brief goes to Groq. Check the downloaded file before using it.':({docx:'Each new line becomes a paragraph. Created in this browser.',pptx:'Separate slides with a blank line. Start each one with a title, then enter up to 4 points on separate lines. A cover slide is added.',xlsx:'Use commas or tabs between columns. The first row contains headers. Include a value for each column.'})[type];
@@ -1046,13 +1068,19 @@ $('export').onsubmit=async e=>{
  $('make').disabled=true;report('fileStatus',ai?'Drafting your file…':'Preparing file…');
  try{
    const office=await import('./office.js');
-   const draft=ai?(await api.api('create',{prompt,kind},ac.signal)).draft:draftFromText(kind,$('fileName').value.trim()||'Untitled',prompt);
+   const course=ai&&kind==='docx'&&globalThis.jarvisCourse?.writing(prompt)?await globalThis.jarvisCourse.compose(api.api,ac.signal,{task:prompt,web:true}):null;
+   const draft=course?course.data:ai?(await api.api('create',{prompt,kind},ac.signal)).draft:draftFromText(kind,$('fileName').value.trim()||'Untitled',prompt);
    ac.signal.throwIfAborted();
    const blob=office.render(kind,draft);
    objectURL=URL.createObjectURL(blob);
    const a=element('a','Download '+office.suggestedName(draft.title,kind),'primary');
    a.href=objectURL;a.download=office.suggestedName(draft.title,kind);
-   $('download').append(a);report('fileStatus','Ready to download.');a.scrollIntoView({block:'nearest'})
+   $('download').append(a);
+   if(course){
+     const details=element('details'),copy=element('div',course.text,'uProse');
+     details.append(element('summary','Read draft'),copy);$('download').append(details);
+   }
+   report('fileStatus',course?course.summary:'Ready to download.');a.scrollIntoView({block:'nearest'})
  }catch(e){if(!ac.signal.aborted)report('fileStatus',e.message==='Invalid file content'?'Check the requested structure and shorten any long sections.':e.message,true)}
  finally{if(creating===ac)$('make').disabled=false}
 };
@@ -1073,5 +1101,6 @@ document.addEventListener('keydown',e=>{
 addEventListener('pagehide',()=>{stop();cancelTools();wipe();clearFile();drafts.clear();taskUndo=null;detach()});
 addEventListener('online',()=>{link();refresh()});addEventListener('offline',link);
 setInterval(()=>{if(!document.hidden)clock()},1000);
-sync();schedule();resize();refresh();beginOwner();showUpdates();
+sync();schedule();resize();refresh();beginOwner();
+if(operatorAllowed&&document.documentElement?.dataset?.ultronEntry==='yes')void showOperator('',false,true);else showUpdates();
 })();

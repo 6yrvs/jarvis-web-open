@@ -97,7 +97,24 @@ export async function mount(host,env,tab,signal){
     });
     output.replaceChildren(editBox,revision,save);edit.focus();message('Check the matches against your brief.');
    }),true);
-   content.append(heading('Coursework'),small('Compare wording in your browser. The checklist does not grade your work. Download a copy before leaving this page.'),briefBox,draftBox,sourcesBox,generate,output);
+   const preview=node('div','','stSpace');
+   const write=button('Draft coursework',()=>run(write,async()=>{
+    const old=preview.querySelector('textarea');if(old&&old.value!==old.defaultValue&&!window.confirm('Replace your edited coursework draft?'))return;
+    const task=brief.value;
+    message('Drafting coursework…');
+    const result=await globalThis.jarvisCourse.compose(window.jarvis.api,signal,{task,work:draft.value,refs:sources.value,web:true});
+    const office=await import('./office.js');signal.throwIfAborted();
+    const [box,copy]=field('Editable coursework draft','textarea',100000);copy.rows=12;copy.value=copy.defaultValue=result.text;
+    const check=button('Check draft',()=>message(globalThis.jarvisCourse.review(task,copy.value)));
+    const save=button('Download Word copy',()=>run(save,()=>{
+      const data=copy.value===result.text?result.data:globalThis.jarvisCourse.fromText(copy.value);
+      const a=node('a');a.download=office.suggestedName(data.title,'docx');
+      a.href=URL.createObjectURL(office.render('docx',data));a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    }),true);
+    preview.replaceChildren(box,check,save);message(result.summary);copy.focus();
+   }),true);
+   content.append(heading('Coursework'),small('Draft coursework sends the text below to Groq. Make checklist compares wording in your browser. Save your copy before leaving.'),briefBox,draftBox,sourcesBox,write,generate,preview,output);
    brief.focus();return;
  }
  if(tab==='study'){

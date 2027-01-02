@@ -67,6 +67,7 @@ export async function mount(root,env,signal,operator){
  };
  form.onsubmit=e=>{
   e.preventDefault();const value=input.value.trim();if(!value||pending||job||mic)return;
+  if(globalThis.jarvisCourse?.writing(value))return void dispatch(value);
   if(value.length>400||value.includes('\n')){
    const previous=local.querySelector('#operatorGoal');
    if(previous?.value.trim()||previous?.hidden)return draw('Open Web and finish or clear your previous plan first. Your draft is here.');
@@ -308,6 +309,19 @@ export async function mount(root,env,signal,operator){
  async function dispatch(text){
   if(!inLaptop||!token||mic||pending||job||signal.aborted||document.hidden)return;
   results.replaceChildren();
+  if(globalThis.jarvisCourse?.writing(text)){
+   const previous=local.querySelector('#operatorGoal');
+   if(previous&&(previous.value.trim()||previous.hidden||previous.disabled||local.querySelector('.opList:not([hidden])'))){
+    input.value=text;fit();return draw('Finish your previous Web task first. Your request is still here.');
+   }
+   choose(false);
+   const field=local.querySelector('#operatorGoal');
+   if(field){
+    field.value=text;field.dispatchEvent(new Event('input'));input.value='';fit();
+    local.querySelector('[data-submit-goal]')?.click();
+   }
+   return;
+  }
   const reading=fisch.intent(text);
   if(reading==='report'){
    input.value='';fit();last='Fisch session report';

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+<defs><linearGradient id="metal" x2="0%" y2="100%"><stop stop-color="#fff4ed"/><stop offset=".44" stop-color="#bcb5b9"/><stop offset="1" stop-color="#574d5c"/></linearGradient></defs>
+<path fill="#0c0b11" stroke="#57313a" stroke-width="3" d="M128 7 233 66v113l-105 70-105-70V66Z"/>
+<path stroke="#b33a42" stroke-width="3" fill="none" d="m38 79 90-51 90 51M38 134v34l90 59 90-59v-34"/>
+<path fill="url(#metal)" d="m55 79 27-15v84l46 30 46-30V64l27 15v82l-73 48-73-48Z"/>
+<path fill="#fd494a" d="M94 94l25 17v24l-25-17Zm68 0-25 17v24l25-17Z"/>
+<path fill="#ffb3a3" d="M94 94l25 17v6l-25-17Zm68 0-25 17v6l25-17Z"/>
+</svg>

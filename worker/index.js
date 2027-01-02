@@ -185,7 +185,7 @@ async function api(path,req,env,ownerSession=false){
   if(path==='create'){
     if(typeof b.kind!=='string')return fail('Choose a supported tool.');
     if(b.kind==='operator'&&!ownerSession)return fail('Operator requires owner sign-in.',403);
-    if(!Object.hasOwn(FILE_SPECS,b.kind)||typeof b.prompt!=='string'||!b.prompt.trim()||b.prompt.length>(b.kind==='operator'?36000:6000))return fail('Check your file type and description.');
+    if(!Object.hasOwn(FILE_SPECS,b.kind)||typeof b.prompt!=='string'||!b.prompt.trim()||b.prompt.length>(b.kind==='operator'?36000:b.kind==='docx'&&b.coursework===true&&ownerSession?32000:6000))return fail('Check your file type and description.');
     if(shared){const denied=await reserveUnits('chat',4);if(denied)return denied}
     const {schema,instruction}=FILE_SPECS[b.kind];
     const r=await call(groqURL+'chat/completions',cfg.groq,{model:cfg.model,stream:false,max_completion_tokens:5600,

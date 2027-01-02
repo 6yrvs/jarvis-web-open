@@ -60,3 +60,31 @@
 .uBoard button{min-height:44px}
 .uBoard button:focus-visible{outline:3px solid #ffcfda;outline-offset:2px}
 @media(forced-colors:active){.uBoard,.uBoard button{border:1px solid ButtonText}}
+
+/* Direct owner entry and the shared full-screen workspace. */
+[data-ultron-entry] body.locked #sky{display:none}
+[data-ultron-entry] body.locked{background:radial-gradient(ellipse at 50% 27%,#2b121c 0,transparent 54%),#0a090e;color:#f6ebeb}
+[data-ultron-entry] #unlock>img{width:clamp(104px,20vh,172px);filter:drop-shadow(0 10px 30px #ff414023)}
+[data-ultron-entry] #unlock h1{font:640 clamp(28px,6vw,38px)/1.1 Manrope,sans-serif;letter-spacing:.25em;text-indent:.25em;color:#fff3f2}
+[data-ultron-entry] #entry{background:linear-gradient(140deg,#1e151e,#131219);border-color:#51303a;box-shadow:0 16px 55px #0005}
+[data-ultron-entry] #entry input,#panel.uFull textarea,#panel.uFull input{background:#0d0c12;color:#fff5f3;border-color:#56373f}
+[data-ultron-entry] #entry label,[data-ultron-entry] #gateTitle{color:#ffefed}
+[data-ultron-entry] #entry p{color:#c4b2b6}
+[data-ultron-entry] #gateBack{background:#322029;color:#ffb5ac}
+[data-ultron-entry] #entry #enter,#panel.uFull .opMain{background:#ffaaa0;color:#260d0d;border:1px solid #ffc2ba;box-shadow:none}
+[data-ultron-entry] #entry #enter:hover,#panel.uFull .opMain:hover{background:#ffc4bd}
+.uReturn{font-size:.88rem;color:#d9bdc2;text-underline-offset:5px}
+[data-ultron-entry] #entry :focus-visible,#panel.uFull :focus-visible{outline:2px solid #ff9489;outline-offset:3px;box-shadow:none}
+#panel.uFull[open]{width:100%;height:100%;max-height:none;max-width:none;margin:0;border:0;border-radius:0;background:radial-gradient(ellipse at top,#241217,transparent 65%),#0b0a0f;color:#fff1ef;--ice:#ffb2aa;--line:#38242f}
+#panel.uFull>header{padding:max(12px,env(safe-area-inset-top)) clamp(14px,4vw,50px) 12px;gap:8px;background:#100e14}
+#panel.uFull #panelTitle{margin-right:auto;display:flex;align-items:center;gap:10px;font-size:clamp(13px,3.6vw,18px);letter-spacing:.15em;color:#ffeae7}
+#panel.uFull #panelTitle:before{content:'';background:url(/ultron-mark.svg) center/contain no-repeat;width:34px;height:38px}
+#panel.uFull>header button{padding:9px 12px;font-size:13px;border:1px solid #513740;border-radius:10px;color:#fed4ce;background:#21151e}
+#panel.uFull #inside{flex:1;width:100%;padding:clamp(12px,3vw,38px) max(14px,calc(50% - 400px)) max(24px,env(safe-area-inset-bottom))}
+#panel.uFull .uHead small{color:#ffada4}
+#panel.uFull .uHead strong{display:none}
+#panel.uFull .uHead small{display:block;letter-spacing:.1em}
+#panel.uFull .opHint{color:#bba8ae}
+.uProse{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;max-height:50vh;overflow:auto;font-size:1rem;margin:12px auto}
+#panel details summary{cursor:pointer}
+@media(max-width:400px){#panel.uFull>header button{padding:9px;font-size:12px}#panel.uFull #panelTitle{gap:6px;letter-spacing:.09em}}

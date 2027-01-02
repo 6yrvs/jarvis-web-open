@@ -1,6 +1,12 @@
 // Put the newest web release first. Only include changes that have been verified.
 // Older entries remain accessible from the same update log.
 export const updates=[{
+ version:'1.21.0',date:'2027-01-02',
+ added:[
+  'Open ULTRON directly at /ultron with your owner password. Use Web for writing or Laptop for paired PC controls.',
+  'Ask either assistant to draft coursework in Word. Quick actions → Coursework accepts a brief, a draft and your sources. Check word count, missing criterion labels and evidence before using your copy.'
+ ]
+},{
  version:'1.20.0',date:'2027-01-01',
  added:[
   'Open Quick actions → Coursework to compare your draft with a brief, add revision prompts and download an editable plan. The comparison runs in your browser.',

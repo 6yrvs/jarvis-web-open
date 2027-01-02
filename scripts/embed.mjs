@@ -57,7 +57,20 @@ export function build({origin='',voiceId=''}={}){
   const dashboard=ownerDashboard.replace(/^\s*<(?:button [^>\n]*data-(?:operator|ultron)\b[^\n]*<\/button>|section id="operator"[^\n]*<\/section>)[ \t]*$/gm,'');
   if(dashboard.includes('data-ultron')||!ownerDashboard.includes('id="ultronOpen"')||dashboard.includes('data-operator')||dashboard.includes('id="operator"')||!ownerDashboard.includes('id="operatorOpen"'))throw Error('Check Operator controls');
   if(!dashboard.includes('id="core"')||!dashboard.includes('id="panel"'))throw Error('Check dashboard template');
-  writeFileSync('public/index.html',page.replace(ownerDashboard,''));
+  const gate=page.replace(ownerDashboard,'');
+  writeFileSync('public/index.html',gate);
+  const ultron=gate.replace('<html lang="en-GB">','<html lang="en-GB" data-ultron-entry="yes">')
+   .replace('J.A.R.V.I.S. · Personal AI Assistant','ULTRON · Owner workspace')
+   .replace('#030910','#0c0b11').replace('/logo.svg','/ultron-mark.svg')
+   .replace('</head>','<link rel="manifest" href="/ultron.webmanifest"></head>')
+   .replace('J.A.R.V.I.S. login','ULTRON login').replace('/reactor.svg','/ultron-mark.svg')
+   .replace('<img src="/title.svg" alt="J.A.R.V.I.S.">','ULTRON')
+   .replace('id="welcomeGate"','hidden id="welcomeGate"')
+   .replace('Use your owner password on the web and linked Windows PCs. Saved chats and preferences sync when you sign in.','Use the same password you use for J.A.R.V.I.S. Your paired laptop stays linked.')
+   .replace('J.A.R.V.I.S. password','Owner password').replace('Unlock J.A.R.V.I.S.','Open ULTRON')
+   .replace('<noscript>', '<a class="uReturn" href="/">Open J.A.R.V.I.S.</a><noscript>');
+  writeFileSync('public/ultron.html',ultron);
+  writeFileSync('public/ultron.webmanifest',JSON.stringify({name:'ULTRON',short_name:'ULTRON',id:'/ultron',start_url:'/ultron',scope:'/',display:'standalone',theme_color:'#0c0b11',background_color:'#0c0b11',icons:[{src:'/ultron-mark.svg',sizes:'any',type:'image/svg+xml'}]}));
   writeFileSync('public/_worker.js',source+'\nconst SITE_DEFAULTS='+JSON.stringify({origin,voiceId})+';\n'+guard+'\nconst FILE_SPECS='+JSON.stringify(specs)+';\nconst DASHBOARD='+JSON.stringify(dashboard)+';\nconst OWNER_DASHBOARD='+JSON.stringify(ownerDashboard)+';\n');
   writeFileSync('public/_routes.json',JSON.stringify({version:1,include:['/api/*'],exclude:[]}));
 }

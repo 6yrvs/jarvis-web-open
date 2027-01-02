@@ -91,24 +91,28 @@ export function mount(root,env,outer,initial='',quickVoice=false){
  const urls=[];
  const band=make('div','','opBand'),tag=make('span','GROQ','opModel'),status=make('span','Ready','opStatus');
  status.setAttribute('role','status');band.append(tag,status);
- const intro=make('p','Describe a goal. Shift + Enter adds a line. Review the steps before anything runs.','opIntro');
+ const intro=make('p','Ask for a Word draft or describe a task. Review planned actions before they run. Shift + Enter adds a line.','opIntro');
  const field=make('textarea');field.value=initial;field.rows=3;field.wrap='soft';field.setAttribute('aria-keyshortcuts','Shift+Enter');
  const fit=()=>{field.style.height='auto';field.style.height=Math.min(field.scrollHeight+2,220)+'px'};
- field.oninput=fit;
+ function caption(){
+   if(!busy&&!plan.length)submit.textContent=globalThis.jarvisCourse?.writing(field.value)?'Draft coursework':'Plan steps';
+ }
+ field.oninput=()=>{fit();caption()};
  window.addEventListener('resize',fit,{signal:outer});
  field.id='operatorGoal';
  field.setAttribute('aria-label','Operator instructions');
  const samples=make('div','','opSamples');
  for(const [title,goal] of [
+  ['Coursework','Write a detailed Business assignment on how a bakery can improve its cash flow.'],
   ['Revision session','Add two tasks to revise cash flow, make a short revision guide in Word and start a 25-minute timer.'],
   ['Prepare a pitch','Draft a four-slide PowerPoint pitch for a local gaming café and add a task to practise presenting it.'],
   ['Build a budget','Create a sample three-month budget spreadsheet in pounds and add a task to check the costs.']
- ])samples.append(button(title,()=>{field.value=goal;fit();field.focus()}));
+ ])samples.append(button(title,()=>{field.value=goal;fit();caption();field.focus()}));
  const list=make('ol','','opList'),actions=make('div','','opBar'),report=make('div','','opReport');
  const mic=button('Speak',()=>voice(!!env.ultron)),submit=button('Plan steps',prepare,'opBtn opMain'),run=button('Run steps',start,'opBtn opMain');
  const pause=button('Pause',()=>{hold=true;state='pausing';draw('Pausing after this step…')});
  const stop=button('Stop',halt,'opBtn opStop'),reset=button('New goal',clear);
- const controls=make('div','','opBar');controls.append(mic,submit);
+ const controls=make('div','','opBar');controls.append(mic,submit);submit.dataset.submitGoal='yes';
  const privacy=make('p','For local steps, enter a calculation like 18 * 7 or “Note: Review cash flow” on each line. Other goals, revisions and submitted voice clips go to Groq. Owner plans have no J.A.R.V.I.S. quota. Groq limits and charges still apply. Searches use Wikipedia and Bing News. Save downloads before closing.','opHint');
  const scope=make('p',env.ultron?'Web tasks run here. Choose Laptop to control your linked computer.':'Web Operator works inside J.A.R.V.I.S. For PC apps and window controls, use Operator in Windows.','opHint');
  // Keep New goal away from Pause so a late click cannot discard a just-completed run.
@@ -141,7 +145,7 @@ export function mount(root,env,outer,initial='',quickVoice=false){
    field.hidden=controls.hidden=running||state==='done';if(!field.hidden&&field.value!==field.lastSized){fit();field.lastSized=field.value}
    field.disabled=busy;field.placeholder=hasPlan?'Change the remaining steps…':'What would you like me to do?';
    mic.disabled=busy&&!recording;mic.textContent=recording?'Finish speaking':'Speak';
-   submit.disabled=busy;submit.textContent=state==='planning'?'Planning…':hasPlan?'Revise plan':'Plan steps';
+   submit.disabled=busy;submit.textContent=state==='planning'?'Planning…':hasPlan?'Revise plan':'Plan steps';caption();
    list.replaceChildren();list.hidden=!finished.length&&!hasPlan;
    const row=(s,i,done)=>{
      const li=make('li','',done?'complete':running&&i===0?'current':'');
@@ -197,6 +201,21 @@ export function mount(root,env,outer,initial='',quickVoice=false){
    if(busy)return;
    const goal=field.value.trim();
    if(!safe(goal))return draw('Enter a goal without sensitive details.',true);
+   if(!plan.length&&globalThis.jarvisCourse?.writing(goal)){
+     const ac=job=new AbortController();busy=true;state='planning';tag.textContent='GROQ';draw('Drafting coursework…');
+     try{
+       const course=await globalThis.jarvisCourse.compose(env.api,ac.signal,{task:goal,web:true});
+       const office=await import('./office.js');ac.signal.throwIfAborted();
+       const a=make('a','Download Word copy'),out=make('div','','opResult');
+       const details=make('details');details.append(make('summary','Read draft'),make('div',course.text,'uProse'));
+       a.href=URL.createObjectURL(office.render('docx',course.data));urls.push(a.href);
+       a.download=office.suggestedName(course.data.title,'docx');
+       out.append(a,make('p',course.summary),details);
+       finished.push({step:{action:'docx',title:course.data.title,text:''},result:out});
+       field.value='';busy=false;state='done';draw('Coursework draft ready');a.focus();
+     }catch(e){if(!ac.signal.aborted){busy=false;state='idle';draw(e.message,true)}}
+     return;
+   }
    const local=!plan.length&&goal.length<=1650&&localSteps(goal,env.calc);
    tag.textContent=local?'LOCAL':'GROQ';
    const ac=job=new AbortController();busy=true;state='planning';draw(local?'Checking steps…':'Planning with Groq…');
